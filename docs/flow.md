@@ -1,0 +1,162 @@
+# How the factory runs
+
+The cycle, the worktree, the reviews and the history, for any project that
+installs the factory. What is the project's — its stack, its ports, its test
+runner, its base branch — is in the project's own `CLAUDE.md` under "Stack
+profile" and in `.factory/`.
+
+## The cycle
+
+```
+specify → clarify → plan → tasks → analyze → apply its fixes → commit
+→ worktree → implement → converge (until nothing is unbuilt) → full-review → fix → land
+```
+
+- A spec starts from the owner's words ("let's write the spec", or a keyword the
+  session offered). It names the intent it implements, or `none` with whose
+  request and when.
+- **The stages chain on by themselves.** A bare "go" carries no information;
+  waiting for it costs the owner a round trip per stage. Stop only where the
+  owner's answer changes what happens: a clarify question, a naming choice, a
+  scope fork, a destructive or outward step. At the end of a run, report what
+  was done instead of offering the next stage.
+- **Clarify asks one question per message**: short context, options with their
+  consequences, a recommendation; wait for the answer (one letter is enough),
+  then ask the next. A wall of option tables is hard to answer on a phone and
+  mixes decisions that depend on each other.
+- **An analyze finding with a recommended fix is applied, not asked about.** A
+  choice that changes a public text still gets its recommendation applied and
+  said; the owner overrides if they want.
+- During analyze, over-engineering is cut on sight.
+
+## What a spec may and may not hold
+
+- **No code without a spec.** Code that precedes its specification is parked:
+  lifted onto a branch with a tag, the files its owning specs govern restored,
+  the gates green again; it re-enters one feature at a time under a spec that
+  asks for it. It is never retro-specified where it lies.
+- **A fix amends the spec that owns the code.** A bug is fixed and folded into
+  that spec's commit; a capability the spec should have covered is written into
+  its `spec.md`, then analyze and implement run again. When the owner accepts
+  built behaviour that an FR contradicts, the FR is rewritten, same spec, no new
+  number. Anything genuinely new is one line in `specs/BACKLOG.md`.
+- **`spec.md` is stack-free.** The specs, not the code, are the asset: they must
+  be able to seed a rewrite on another stack. Framework names and language
+  idioms belong in `plan.md`; a requirement that only makes sense for the
+  current stack is flagged.
+- **Every number has a source**: an FR or NFR id, a document section, or a
+  measurement with its date. A limit repeated often enough leaks into tests and
+  copy as if it were a requirement. NFRs are rewritten from measurements, never
+  guessed; every pinned version can be defended.
+- **Names are offered, not defended.** A new namespace, entity, field or
+  variable gets two or three candidates, each with one line on what it implies
+  for the next extension; a bare "`<name>` ?" from the owner means "offer
+  better names". A rejected name is renamed across code, spec and docs in the
+  originating commit.
+- **A separation is proved against an empty repository**, never against a
+  named second consumer. No spec, ADR, backlog line, doc or code names another
+  project of the owner.
+
+## The worktree
+
+Every implement and every code change runs in its own worktree, never in the
+main checkout.
+
+1. `git worktree add .claude/worktrees/<NNN-topic> -b <NNN-topic> <base>`, then
+   work there. A `cd` does not carry between tool calls: set
+   `W=<absolute worktree path>` and use `git -C $W`, `make -C $W` and absolute
+   file paths. A stray write in the main checkout is someone else's breakage.
+2. The worktree runs its own stack, as the project's stack profile says; its
+   gates run there.
+3. After converge finds nothing unbuilt, `/full-review` runs on the worktree's
+   diff against the base. Confirmed findings are fixed in the same change; the
+   ones left are reported.
+4. Land: rebase the worktree on the base, then `git merge --ff-only <NNN-topic>`
+   from the main checkout. Afterwards tear the worktree's stack down,
+   `git worktree remove`, `git branch -d`.
+
+## The checkout is shared
+
+The owner and other sessions edit, branch and rebase the same checkout while a
+turn runs.
+
+- Commit an edit as soon as its gate is green, before a long run. After a rebase
+  that was not yours, check the tree holds the change (`git show HEAD:<path>`),
+  not only that a message mentions it.
+- Stage only the files this session touched, never `git add -A` in the main
+  checkout. Re-read `git status` and `HEAD` before any rebase or commit. Never
+  hold `.git/HEAD.lock` while waiting.
+- Never `git commit --amend` on the base branch in the main checkout: another
+  session may have landed between two of your commits. A follow-up there is
+  always a new `fixup!` commit.
+- To move history under someone else's uncommitted edits, do not stash: rewrite
+  in a temporary worktree, check the rewritten tip's tree, then
+  `git reset --soft <tip>` in the main checkout.
+- `.specify/feature.json` is one pointer for every session. Before a spec-kit
+  script, compare it with the spec you are on; if it names another, do not run
+  `setup-plan.sh` or `setup-tasks.sh` — copy the template into your own
+  `specs/NNN-…/` by hand, and leave the pointer alone.
+- Parallel specs collide on names each session invents from "now" or from a
+  small alphabet (timestamped versions, short prefixes). Read the base's
+  current tip before naming one; at the rebase, rename yours rather than the
+  other spec's.
+
+## Subagents
+
+A subagent that fixes code runs only the targeted tests of the classes it
+touched or added, plus the static gates in full. The full suite runs once, at
+the stack's tip after the rebase.
+
+## History
+
+- **One commit per spec**: `spec NNN | <sentence>`. Other subjects are
+  `backlog | …`, `docs | …`, `adr NNNN | …`; scaffold and tooling with no spec
+  fold into the root commit. A fix that spans several specs' code gets its own
+  commit under the ADR it conforms to.
+- **A fix folds into the commit that introduced its lines**, at once:
+  `bin/history.py fixup` picks the `git blame` owner above the latest `v*` tag,
+  else the same spec's nearest commit above it; what does not fold is renamed
+  `spec NNN | <sentence>`, never ported by hand. `bin/history.py fold` is for
+  fixups made by hand.
+- **The latest release tag pins history.** Nothing at or below it is rewritten
+  and no fixup aims there; before a fold, check `git tag --contains <target>`.
+- **Look before squashing**: count the spec's commits and answer in one word
+  ("already one" / "N, squashing") — an earlier session may have done it.
+- Rewrites keep a backup tag until the rewritten history is pushed, then delete
+  it.
+- **No session trailer** in commit messages.
+- **Push only when asked**, in that turn. A rewrite that diverges from the
+  remote is said plainly, not reconciled by pushing.
+
+## Before every commit
+
+Run the comment gate, then grep the one-liners it cannot see: `#` comments and
+comments trailing code. A cited source must hold the why — the gate checks the
+form, not that the source exists. The same goes for code from subagents.
+
+## Reviews
+
+`/full-review` is the standing step before landing, even on a small fix. Its
+reviewers find different things — one reviewer's per-file coverage and another's
+cross-module scenarios rarely overlap — so all of them run, and one verifier
+confirms the union. Over a security- or deploy-shaped fix of your own, run the
+reviews again and then one verifier over the fixed code with a numbered list of
+what it must confirm. The owner may drop the review for one landing; the review
+is then owed and run later.
+
+Every couple of weeks the code is reviewed against the constitution and the
+docs from scratch, into a numbered findings document that records and does not
+decide. Findings are then fixed by number, in parallel sessions, under the spec
+that owns the code; a decision a finding forces becomes an ADR; the review is
+refreshed afterwards.
+
+## A spec is closed by a person
+
+Green gates do not close a spec; its exit criterion does, walked by a person
+where a machine cannot (`walks.md`). Keep, per spec, what still needs a person:
+plain steps — what to open, what to press, what should happen — with the
+scenario id in brackets, and what the logs already prove apart from it. Offer
+the list after every deploy. Record a walk in the owning spec's `tasks.md` the
+moment a person reports it; before handing anyone a list, read the open tasks
+and ask rather than assume an unrecorded walk is undone. A waiver from the
+owner is written into `tasks.md` as waived.

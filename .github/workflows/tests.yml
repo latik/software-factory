@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+    branches: ['**']
+    tags: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config --global user.email tests@example.invalid
+          git config --global user.name tests
+      - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+      - run: tests/empty_repo.sh

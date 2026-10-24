@@ -1,0 +1,65 @@
+# Conventions the factory holds
+
+Rules that gate every commit, human-written and AI-generated alike. The project
+adds its own in its conventions document; these it does not restate.
+
+## Comments
+
+1. **No prose comments in code.** Do not narrate what the code does, do not
+   restate the obvious, do not leave commentary, rationale essays or changelog
+   notes inline. The code and its tests are the description.
+2. **If a comment is unavoidable, write it in English.** No exceptions,
+   regardless of the language used in product content, UI strings or docs.
+3. A comment is only justified for: non-obvious *why* (a workaround, a spec
+   constraint, an intentional deviation) that names where it is written down —
+   a decision `(010 D-793)`, a spec `(042)` or its requirement, story or file
+   `(052 FR-11)`, `(052 contracts/walk.md)`, an ADR `(ADR-0039)`, a tracker
+   issue `TODO(#41)` — or a public contract line
+   above a docblock's tags. A why with nowhere to point gets a decision in the
+   spec's `research.md` first.
+4. Keep it to one line where possible. Multi-paragraph explanation belongs in
+   `docs/`, not in a source file.
+5. No commented-out code. Git history is the archive.
+6. No TODO/FIXME without a tracker reference (`TODO(#123):`).
+
+Rules 1, 2, 3, 4 and 6 are the comment gate, `bin/comments_guard.py`, over the
+lines a change adds, in the files `.factory/comments.json` declares; rule 3 is
+judged by its source, not by its wording. Rule 5 stays with review.
+
+```
+// bad — prose, and in the wrong language
+// Повторяет запрос, потому что сервер иногда закрывает соединение...
+
+// bad — a why with no source
+// The server drops idle connections, so retry once.
+
+// good — non-obvious why, English, one line, its source
+// The server drops idle connections, so retry once (005 D-48).
+```
+
+## Language
+
+- **Code, comments, commit messages, identifiers, log messages:** English.
+- **User-facing strings** live in translation catalogs, never in code; which
+  catalogs and in which order is the project's.
+- **Documentation** is written in the language the project chose for it.
+
+## Specification-driven development
+
+Code is written from specifications, never before them (github/spec-kit).
+
+- Feature artifacts live in `specs/NNN-feature/`: `spec.md` (what and why),
+  `plan.md` (how), `tasks.md`, `checklist.md`.
+- Principles that outrank any specification live in the constitution: the
+  factory's part (`docs/constitution.md` here) and the product's
+  (`.specify/memory/constitution.md`).
+- `spec.md` never names a library, a table or a framework — that is `plan.md`.
+- A behaviour change without a spec change is a defect, whatever the tests say.
+- `spec.md` carries a `Status` line: `Draft` until the feature's exit criterion
+  runs, `Implemented` once it does, `superseded by NNN` if another feature takes
+  it over.
+- Feature numbers are contiguous from `001` and follow the order of work; once
+  set they are permanent. A superseded feature keeps its number and gains a
+  `Status: superseded by NNN` line. The directory listing is the index; no
+  separate registry is maintained.
+- Architecture decisions are recorded in `docs/adr/`.

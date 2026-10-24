@@ -1,0 +1,9 @@
+{
+  "rules": [
+    {
+      "kind": "protected",
+      "path": "docs/constitution.md",
+      "message": "The factory's constitution is amended with a decision recorded in this repository and a version bump (its preamble)."
+    }
+  ]
+}
