@@ -1,4 +1,6 @@
 {
+  "code": ["*.py", "*.mjs", "*.sh", "*.yml", "*.json"],
+  "exempt": "^(hooks/guard\\.py|bin/comments_guard\\.py|tests/)",
   "rules": [
     {
       "kind": "protected",
