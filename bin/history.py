@@ -118,6 +118,8 @@ def check(tip: str) -> int:
 
 
 def blamed_lines(path: str, new: str | None) -> list[str]:
+    if git("ls-tree", "--format=%(objectmode)", "HEAD", "--", path) == "160000":
+        return [git("log", "-1", "--format=%H", "HEAD", "--", path)]
     old_text = run("cat-file", "blob", "HEAD:" + path)[1]
     size = old_text.count(b"\n") + (0 if old_text.endswith(b"\n") or not old_text else 1)
     spans = []

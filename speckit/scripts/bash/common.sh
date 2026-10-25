@@ -68,8 +68,13 @@ get_repo_root() {
         return
     fi
 
-    # Final fallback to script location
     local script_dir="$(CDPATH="" cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    local superproject
+    superproject=$(git -C "$script_dir" rev-parse --show-superproject-working-tree 2>/dev/null)
+    if [[ -n "$superproject" ]]; then
+        echo "$superproject"
+        return
+    fi
     (cd "$script_dir/../../.." && pwd)
 }
 

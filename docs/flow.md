@@ -9,7 +9,7 @@ profile" and in `.factory/`.
 
 ```
 specify → clarify → plan → tasks → analyze → apply its fixes → commit
-→ worktree → implement → converge (until nothing is unbuilt) → full-review → fix → land
+→ worktree → implement → converge (until nothing is unbuilt) → full-review → fix → land → fold
 ```
 
 - A spec starts from the owner's words ("let's write the spec", or a keyword the
@@ -66,14 +66,32 @@ main checkout.
    work there. A `cd` does not carry between tool calls: set
    `W=<absolute worktree path>` and use `git -C $W`, `make -C $W` and absolute
    file paths. A stray write in the main checkout is someone else's breakage.
+   Where the factory is a submodule, `git -C $W submodule update --init` comes
+   next: a new worktree's submodule is empty, and the guard it loads with it.
 2. The worktree runs its own stack, as the project's stack profile says; its
    gates run there.
 3. After converge finds nothing unbuilt, `/full-review` runs on the worktree's
    diff against the base. Confirmed findings are fixed in the same change; the
    ones left are reported.
-4. Land: rebase the worktree on the base, then `git merge --ff-only <NNN-topic>`
-   from the main checkout. Afterwards tear the worktree's stack down,
-   `git worktree remove`, `git branch -d`.
+4. The spec's commit is already on the base, so implement commits on top of it
+   as `git commit --fixup=<spec commit>`; folding inside the worktree would
+   rewrite the base and the landing could not fast-forward.
+5. Land: rebase the worktree on the base, then `git merge --ff-only <NNN-topic>`
+   from the main checkout, with `git submodule update --init` in the same
+   command when the change moves a submodule. Then fold on the base:
+   `bin/history.py fold`. Afterwards tear the worktree's stack down,
+   `git worktree remove --force` when it holds a submodule, `git branch -D`
+   once `git diff <base> <NNN-topic>` is empty, since the fold rewrote its
+   commits.
+
+## The pin
+
+A project that carries the factory as a submodule runs the version its gitlink
+names. Moving the pin is one commit: `git -C <path> fetch --tags`, `git -C
+<path> checkout vX.Y.Z`, `git add <path>`. The commit carries the subject of the
+spec that needs the new version: `bin/history.py fixup` would fold it into the
+spec that moved the pin last. The factory's repository is pushed, tag included,
+before the project that pins it.
 
 ## The checkout is shared
 
@@ -117,7 +135,10 @@ the stack's tip after the rebase.
   `bin/history.py fixup` picks the `git blame` owner above the latest `v*` tag,
   else the same spec's nearest commit above it; what does not fold is renamed
   `spec NNN | <sentence>`, never ported by hand. `bin/history.py fold` is for
-  fixups made by hand.
+  fixups made by hand. Both run the project's `HISTORY_LINT` command on every
+  rewritten tree: it reads a tar of files on stdin, exits 0 when they all
+  parse, 1 with the names that do not on stdout, anything else when it cannot
+  tell. A project with nothing to parse passes `HISTORY_LINT='cat >/dev/null'`.
 - **The latest release tag pins history.** Nothing at or below it is rewritten
   and no fixup aims there; before a fold, check `git tag --contains <target>`.
 - **Look before squashing**: count the spec's commits and answer in one word

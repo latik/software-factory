@@ -11,15 +11,21 @@ permissions:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
       - run: |
           git config --global user.email tests@example.invalid
           git config --global user.name tests
+      - run: sudo apt-get install -y -q shfmt
+      - run: shellcheck tests/*.sh
+      - run: shfmt -d -i 4 -ci tests
       - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
       - run: tests/empty_repo.sh
       - run: python3 bin/constitution_check.py docs/constitution.md
