@@ -16,6 +16,8 @@ FIXUP = "fixup! "
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
 SYMBOL = re.compile(r"_|[a-z][A-Z]")
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? ")
+CARRIER = {f"GIT_{who}_{what}": value for who in ("AUTHOR", "COMMITTER")
+           for what, value in (("NAME", "history"), ("EMAIL", "history@localhost"), ("DATE", "@0 +0000"))}
 
 
 class Refused(Exception):
@@ -217,9 +219,15 @@ class Fold:
         self.introduced: dict[str, set[str]] = {}
         self.parsed: set[str] = set()
         self.first = len(self.order)
+        self.carriers: dict[str, str] = {}
+
+    def carrier(self, tree: str) -> str:
+        if tree not in self.carriers:
+            self.carriers[tree] = git("commit-tree", tree, stdin=b"", env=dict(os.environ, **CARRIER))
+        return self.carriers[tree]
 
     def apply(self, commit: str, onto: str) -> str | None:
-        code, out = run("merge-tree", "--write-tree", "--no-messages", "--merge-base=" + commit + "^", onto, commit)
+        code, out = run("merge-tree", "--write-tree", "--no-messages", "--merge-base=" + commit + "^", self.carrier(onto), commit)
         if code == 1:
             return None
         if code != 0:
