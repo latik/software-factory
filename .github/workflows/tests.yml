@@ -1,10 +1,6 @@
 name: tests
 
-on:
-  push:
-    branches: ['**']
-    tags: ['**']
-  pull_request:
+on: [push, pull_request]
 
 permissions:
   contents: read
@@ -23,7 +19,7 @@ jobs:
       - run: sudo apt-get install -y -q shfmt
       - run: shellcheck tests/*.sh
       - run: shfmt -d -i 4 -ci tests
-      - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
+      - run: python3 -m unittest discover -s tests
       - run: tests/empty_repo.sh
       - run: python3 bin/constitution_check.py docs/constitution.md
       - run: |
