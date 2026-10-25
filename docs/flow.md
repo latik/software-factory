@@ -134,6 +134,10 @@ Run the comment gate, then grep the one-liners it cannot see: `#` comments and
 comments trailing code. A cited source must hold the why — the gate checks the
 form, not that the source exists. The same goes for code from subagents.
 
+A commit that amends a constitution raises its `**Version:**` line in the same
+commit; `bin/constitution_check.py <file>` holds every commit in the history
+that touches the file to it, and needs the whole history, not a shallow clone.
+
 ## Reviews
 
 `/full-review` is the standing step before landing, even on a small fix. Its

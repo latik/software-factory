@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
+import base64
 import fnmatch
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 DECLARATIONS = ".factory/guard.json"
+SNAPSHOTS = os.path.join(tempfile.gettempdir(), "factory-guard")
 REGEX_META = re.compile(r"[\\^$|?+()\[\]{}]")
 
 ENGLISH = ("English everywhere in code - identifiers, comments, logs (principle IX). Found: {found}\n"
@@ -16,6 +20,7 @@ ASSERTION = ("This edit removes an assertion from a test. A fix may not weaken t
 NON_LATIN = ("[Ѐ-ԯᲀ-᲏ᴫᵸ᷸ⷠ-ⷿ⹃Ꙁ-ꚟ︮︯"
              "\U0001e030-\U0001e06d\U0001e08f]")
 ASSERT_WORDS = r"\b(assert\w*|expect|shouldReceive|willReturn)\b"
+UNDONE = "The command changed it; the change was undone."
 
 
 def fail(message):
@@ -124,7 +129,14 @@ def malformed(declarations):
     return None
 
 
-def applies(rule, rel, code, tests, exempt):
+def same_file(first, second):
+    try:
+        return os.path.samefile(first, second)
+    except OSError:
+        return False
+
+
+def applies(rule, rel, path, root, code, tests, exempt):
     if rule.get("exempt") and exempt and re.search(exempt, rel):
         return False
     if rule.get("code"):
@@ -134,7 +146,7 @@ def applies(rule, rel, code, tests, exempt):
     if "paths" in rule:
         return path_matches(rule["paths"], rel)
     if "path" in rule:
-        return rule["path"] == rel
+        return rule["path"] == rel or same_file(os.path.join(root, rule["path"]), path)
     return True
 
 
@@ -162,12 +174,92 @@ def check(rule, rel, path, tool_input, new):
     return None
 
 
+def tracked(root):
+    done = subprocess.run(["git", "-C", root, "ls-files", "-z"], capture_output=True)
+    return [name for name in done.stdout.decode("utf-8", "surrogateescape").split("\0") if name]
+
+
+def protected_files(root, rules):
+    files = {}
+    listed = None
+    for rule in rules:
+        if rule.get("kind") != "protected":
+            continue
+        if "path" in rule:
+            files.setdefault(rule["path"], rule.get("message", ""))
+        elif "paths" in rule:
+            listed = tracked(root) if listed is None else listed
+            for rel in listed:
+                if path_matches(rule["paths"], rel):
+                    files.setdefault(rel, rule.get("message", ""))
+    return files
+
+
+def encoded(file):
+    try:
+        with open(file, "rb") as handle:
+            return base64.b64encode(handle.read()).decode()
+    except FileNotFoundError:
+        return None
+
+
+def snapshot_of(payload):
+    key = payload.get("tool_use_id") or payload.get("session_id") or "bash"
+    return os.path.join(SNAPSHOTS, re.sub(r"[^A-Za-z0-9_-]", "_", key) + ".json")
+
+
+def restore(store):
+    try:
+        with open(store, encoding="utf-8") as handle:
+            snapshot = json.load(handle)
+    except (OSError, ValueError):
+        sys.exit(0)
+    os.remove(store)
+    refusals = []
+    for rel, (before, message) in sorted(snapshot["files"].items()):
+        file = os.path.join(snapshot["root"], rel)
+        if encoded(file) == before:
+            continue
+        if before is None:
+            os.remove(file)
+        else:
+            os.makedirs(os.path.dirname(file), exist_ok=True)
+            with open(file, "wb") as handle:
+                handle.write(base64.b64decode(before))
+        refusals.append("BLOCKED " + rel + "\n" + message + "\n" + UNDONE)
+    if refusals:
+        fail("\n".join(refusals))
+    sys.exit(0)
+
+
+def bash(payload):
+    store = snapshot_of(payload)
+    if payload.get("hook_event_name") == "PostToolUse":
+        restore(store)
+    root = project_root(os.path.join(payload.get("cwd") or os.getcwd(), "-"), payload)
+    if not root:
+        sys.exit(0)
+    declarations = load(root)
+    problem = malformed(declarations)
+    if problem:
+        fail("BLOCKED every edit\nguard.json: " + problem)
+    files = protected_files(root, declarations.get("rules") or [])
+    if files:
+        os.makedirs(SNAPSHOTS, exist_ok=True)
+        with open(store, "w", encoding="utf-8") as handle:
+            json.dump({"root": root, "files": {rel: [encoded(os.path.join(root, rel)), message]
+                                               for rel, message in files.items()}}, handle)
+    sys.exit(0)
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
     except ValueError:
         sys.exit(0)
 
+    if payload.get("tool_name") == "Bash":
+        bash(payload)
     tool_input = payload.get("tool_input") or {}
     path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if not path:
@@ -191,7 +283,7 @@ def main():
 
     new = added_text(tool_input)
     for rule in declared + DEFAULTS:
-        if not applies(rule, rel, code, tests, exempt):
+        if not applies(rule, rel, path, root, code, tests, exempt):
             continue
         refusal = check(rule, rel, path, tool_input, new)
         if refusal is not None:

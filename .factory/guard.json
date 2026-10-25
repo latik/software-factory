@@ -4,6 +4,16 @@
       "kind": "protected",
       "path": "docs/constitution.md",
       "message": "The factory's constitution is amended with a decision recorded in this repository and a version bump (its preamble)."
+    },
+    {
+      "kind": "protected",
+      "path": ".factory/guard.json",
+      "message": "The guard's declarations are what keep the constitution protected; the owner changes them by hand."
+    },
+    {
+      "kind": "protected",
+      "path": ".claude/settings.json",
+      "message": "These settings register the guard in this repository; the owner changes them by hand."
     }
   ]
 }

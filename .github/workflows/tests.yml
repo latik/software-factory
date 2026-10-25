@@ -15,8 +15,14 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - run: |
           git config --global user.email tests@example.invalid
           git config --global user.name tests
       - run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests
       - run: tests/empty_repo.sh
+      - run: python3 bin/constitution_check.py docs/constitution.md
+      - run: |
+          git diff --no-color -U10 --src-prefix=a/ --dst-prefix=b/ "$(git hash-object -t tree /dev/null)" HEAD \
+            | python3 bin/comments_guard.py
