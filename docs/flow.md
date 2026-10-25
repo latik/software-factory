@@ -18,8 +18,8 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 - **The stages chain on by themselves.** A bare "go" carries no information;
   waiting for it costs the owner a round trip per stage. Stop only where the
   owner's answer changes what happens: a clarify question, a naming choice, a
-  scope fork, a destructive or outward step. At the end of a run, report what
-  was done instead of offering the next stage.
+  scope fork, a destructive or outward step other than a push (§ History). At
+  the end of a run, report what was done instead of offering the next stage.
 - **Clarify asks one question per message**: short context, options with their
   consequences, a recommendation; wait for the answer (one letter is enough),
   then ask the next. A wall of option tables is hard to answer on a phone and
@@ -146,8 +146,14 @@ the stack's tip after the rebase.
 - Rewrites keep a backup tag until the rewritten history is pushed, then delete
   it.
 - **No session trailer** in commit messages.
-- **Push only when asked**, in that turn. A rewrite that diverges from the
-  remote is said plainly, not reconciled by pushing.
+- **Push once the gates pass**, unasked: after a landing and after every fold,
+  as `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the remote
+  tip the session fetched and built on. A local commit that nothing pushes is
+  one another session pins or rebases onto while the remote never sees it. A
+  refused lease means someone else moved the branch: fetch, rebase onto it, run
+  the gates again, push; a second refusal, or a remote change the session
+  cannot place, goes to the owner and is never forced. A push never stands in
+  for a step the project keeps for its owner, such as a production deploy.
 
 ## Before every commit
 
