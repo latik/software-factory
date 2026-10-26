@@ -5,6 +5,8 @@ import re
 import subprocess
 import sys
 
+from init import BLANK, blanks, missing
+
 PLACE = "tools/factory"
 WORDS = ".factory/words"
 LAYERS = ".factory/layers"
@@ -56,6 +58,8 @@ def layers(files, findings):
         return 0
     rules = []
     for line in declared_lines(LAYERS):
+        if BLANK.search(line):
+            continue
         layer, _, glob = line.partition(" ")
         if layer not in LAYER_NAMES or not glob.strip():
             findings.append(f"{LAYERS}: not a layer line: {line}")
@@ -96,6 +100,15 @@ def pin(files, findings):
         findings.append(f"{PLACE}: tracked files, not a pinned factory")
 
 
+def scaffold(findings):
+    if not os.path.isdir(os.path.join(PLACE, "scaffold")):
+        return
+    for rel in missing(".", PLACE):
+        findings.append(f"{rel}: missing; python3 {PLACE}/bin/init.py writes it")
+    for where, question in blanks(".", PLACE):
+        findings.append(f"{where}: blank: {question}")
+
+
 def main():
     files = tracked()
     findings = []
@@ -104,6 +117,7 @@ def main():
     layered = layers(files, findings)
     copies(findings, notes)
     pin(files, findings)
+    scaffold(findings)
 
     for note in notes:
         print(note)

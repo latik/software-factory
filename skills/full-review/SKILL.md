@@ -7,9 +7,11 @@ description: 'Full review of a worktree diff against the base branch, step 3 of 
 
 Five reviewers, the spec and the mockup, one verifier, one report. Nothing goes outside the worktree: no push, no review note, no message, until the user asks.
 
-`.factory/review.md` is the project's half of this skill: its base branch, what each pass means, what reviewers may not run, where the UI and the mockup are, the over-engineering reviewer, the report's language. Read it first; below, `<base>` is the base it names, or the argument.
+`.factory/review.md` is the project's half of this skill: its base branch, what each pass means, what reviewers may not run, where the UI and the mockup are, the over-engineering reviewer, the report's language. Read it first; below, `<base>` is the base its § Base names, or the argument. The base never comes from a remote, so the review runs the same in a repository that has none. Without `.factory/review.md`, or with a `[[blank:` left in § Base, stop and say so: `python3 tools/factory/bin/factory_check.py` names what is missing.
 
 ## 0. Scope
+
+Commit uncommitted work first: the reviewers, and the diff file below, read committed history, and the checkout is shared with other sessions.
 
 In the worktree, with `W` its absolute path:
 
@@ -17,13 +19,15 @@ In the worktree, with `W` its absolute path:
 git -C $W log --oneline <base>..HEAD
 git -C $W diff --stat <base>...HEAD
 git -C $W status --short
+git -C $W merge-base <base> HEAD
+git -C $W diff <base>...HEAD > <scratchpad>/security.diff
 ```
+
+The merge base is the commit the report names beside the base; the diff file is what the security reviewer reads.
 
 Check the base as `/ocr-review` step 1 does: a base rewritten in place makes a branch cut before the rewrite review the whole history. Rebase first if `git merge-base <base> HEAD` is not the commit the branch was cut from.
 
 The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → `specs/042-*/`). A branch carrying several specs is checked against each `spec NNN |` subject in `git log <base>..HEAD`.
-
-Commit uncommitted work before starting: the reviewers read committed history, and the checkout is shared with other sessions.
 
 ## 1. Launch in parallel (one message)
 
@@ -31,7 +35,7 @@ Commit uncommitted work before starting: the reviewers read committed history, a
 
 **`/codex-review`** — its steps 1–2, in the background, output to the scratchpad. It takes minutes; don't poll, the notification comes.
 
-**Security** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`. Read `CLAUDE.md`, the factory's `docs/review.md` pass 5, `.factory/review.md` and `specs/<NNN>/spec.md`. Run the `security-review` skill on `git diff <base>...HEAD`. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with file:line, the attack (who sends what, what they reach) and severity." The project's focus is `.factory/review.md` § Pass 5.
+**Security** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`. Read `CLAUDE.md`, the factory's `docs/review.md` pass 5, `.factory/review.md` and `specs/<NNN>/spec.md`. The change is the diff in `<scratchpad>/security.diff`. Apply the `security-review` skill's criteria to that file; do not let it compute a diff of its own, which reads the remote's default branch. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with file:line, the attack (who sends what, what they reach) and severity." The project's focus is `.factory/review.md` § Pass 5.
 
 **Over-engineering** — a `general-purpose` Agent, in the background, given the reviewer `.factory/review.md` names, applied to `git diff <base>...HEAD`, READ-ONLY, its list returned as is. It hunts only what can be deleted: reinvention, abstractions with one implementation, dead flexibility. Bugs are not its job. Without one named, skip it in one line.
 
@@ -73,7 +77,7 @@ In the language `.factory/review.md` names, in this shape:
 
 ```
 ## Review <branch> → <base>  (<N> commits, <M> files)
-Reviewed: code-review high ✓ · codex ✓ · security ✓ · simplify ✓ · OCR <reviewed>/<total> · spec <NNN> (<k> FR, <s> SC) · mockup <screen | not UI | unavailable>
+Reviewed: base <base> @ <short merge base> · code-review high ✓ · codex ✓ · security ✓ · simplify ✓ · OCR <reviewed>/<total> · spec <NNN> (<k> FR, <s> SC) · mockup <screen | not UI | unavailable>
 
 ### Findings
 | # | sev | file:line | what | source | status |

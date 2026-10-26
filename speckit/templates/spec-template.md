@@ -4,7 +4,7 @@
 
 **Created**: [DATE]
 
-**Intent**: [number of the intent this implements in the project's intent list, or `none — <whose request, when>`]
+**Intent**: [number of the intent this implements in the project's intent list, where it keeps one, or `none — <whose request, when>`]
 
 **Status**: Draft
 

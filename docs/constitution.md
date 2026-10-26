@@ -13,15 +13,17 @@ The numbers are those of the single constitution this part was split from, so a
 principle keeps its number wherever it is cited. The project's own part holds
 the numbers missing here.
 
-**Version:** 1.0.0 · **Ratified:** 2026-10-24
+**Version:** 1.1.0 · **Ratified:** 2026-10-24 · **Last amended:** 2026-10-26 (D-1960)
 
 ---
 
 ## I. Specification precedes code
 
-No production code exists without a specification in `specs/`. The order is
-`/speckit.constitution` → `/speckit.specify` → `/speckit.clarify` →
-`/speckit.plan` → `/speckit.tasks` → `/speckit.implement`. Hand-written code is
+No production code exists without a specification in `specs/`. A project runs
+`/speckit.constitution` when it is set up and again only to amend its
+constitution; every feature runs `/speckit.specify` → `/speckit.clarify` →
+`/speckit.plan` → `/speckit.tasks` → `/speckit.implement`, in the order
+`flow.md` § The cycle gives. Hand-written code is
 permitted and expected in early weeks, but it implements a spec that already
 exists — it does not precede one.
 

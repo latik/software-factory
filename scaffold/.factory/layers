@@ -1,0 +1,12 @@
+# <layer> <glob>, first match wins; layers: factory, stack, product
+factory tools/factory
+factory .claude/skills/*
+factory .gitmodules
+
+product CLAUDE.md
+product .gitignore
+product .claude/settings.json
+product .factory/*
+product .specify/*
+product specs/*
+[[blank: a layer line for each path of the project's own code]]

@@ -4,6 +4,8 @@ import os
 import re
 import sys
 
+from init import BLANK
+
 DECLARATIONS = ".factory/comments.json"
 PHP_WHITESPACE = " \t\n\r\0\x0b"
 NON_LATIN = re.compile("[Ѐ-ԯᲀ-᲏ᴫᵸ᷸ⷠ-ⷿ⹃Ꙁ-ꚟ︮︯"
@@ -163,7 +165,17 @@ def main():
         sys.stderr.write(f"comments-check: cannot read {source}\n")
         sys.exit(1)
 
-    gate = Gate(load())
+    declarations = load()
+    if not declarations.get("judged"):
+        sys.stderr.write(f"comments-check: no files declared to read; python3 tools/factory/bin/init.py writes {DECLARATIONS}\n")
+        sys.exit(1)
+    for extension in declarations["judged"]:
+        blank = BLANK.search(extension)
+        if blank:
+            sys.stderr.write(f"comments-check: {DECLARATIONS}: blank: {blank.group(1)}; "
+                             "python3 tools/factory/bin/factory_check.py names every blank\n")
+            sys.exit(1)
+    gate = Gate(declarations)
     gate.run(diff)
 
     if gate.violations:

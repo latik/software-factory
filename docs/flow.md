@@ -12,6 +12,9 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 → worktree → implement → converge (until nothing is unbuilt) → full-review → fix → land → fold
 ```
 
+- **One order.** A project runs `/speckit.constitution` when it is set up —
+  after `python3 tools/factory/bin/init.py` and its blanks — and again only to
+  amend its constitution. Every feature's cycle starts at specify, as above.
 - A spec starts from the owner's words ("let's write the spec", or a keyword the
   session offered). It names the intent it implements, or `none` with whose
   request and when.
@@ -110,7 +113,9 @@ turn runs.
 - To move history under someone else's uncommitted edits, do not stash: rewrite
   in a temporary worktree, check the rewritten tip's tree, then
   `git reset --soft <tip>` in the main checkout.
-- `.specify/feature.json` is one pointer for every session. Before a spec-kit
+- `.specify/feature.json` is one pointer for every session, and per checkout:
+  it is never committed (`.specify/.gitignore` ignores it), and no script needs
+  it to find the project's root. Before a spec-kit
   script, compare it with the spec you are on; if it names another, do not run
   `setup-plan.sh` or `setup-tasks.sh` — copy the template into your own
   `specs/NNN-…/` by hand, and leave the pointer alone.

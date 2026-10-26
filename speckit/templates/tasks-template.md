@@ -157,7 +157,7 @@ Examples of foundational tasks (adjust based on your project):
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/
 - [ ] TXXX Security hardening
 - [ ] TXXX Run quickstart.md validation
-- [ ] TXXX [P] A walk for every test-plan row this spec adds, where the project keeps its walks, or a `person` entry with its reason (the factory's `docs/walks.md`)
+- [ ] TXXX [P] A walk for every test-plan row this spec adds, where the project keeps its walks — a browser walk or a command-line walk — or a `person` entry with its reason (the factory's `docs/walks.md`)
 
 ---
 

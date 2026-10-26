@@ -1,0 +1,6 @@
+{
+  "code": ["[[blank: globs of the files that hold code]]"],
+  "exempt": "",
+  "tests": ["[[blank: suffixes of the files that hold tests]]"],
+  "rules": []
+}

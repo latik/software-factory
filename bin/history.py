@@ -399,6 +399,12 @@ class Fold:
         return 0
 
 
+def project_lint() -> list[str]:
+    code, out = run("rev-parse", "--show-toplevel")
+    path = os.path.join(out.decode().strip(), ".factory/history-lint")
+    return [path] if code == 0 and os.access(path, os.X_OK) else []
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="history")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -409,7 +415,7 @@ def main() -> int:
     try:
         if args.command == "check":
             return check(args.tip)
-        lint = shlex.split(os.environ.get("HISTORY_LINT", ""))
+        lint = shlex.split(os.environ.get("HISTORY_LINT", "")) or project_lint()
         if not lint:
             raise Refused("HISTORY_LINT names no command that parses a tar of files")
         if args.command == "fixup":
