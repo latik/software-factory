@@ -1,0 +1,2 @@
+# <layer> <glob>, first match wins; layers: factory, stack, product
+factory *

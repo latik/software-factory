@@ -17,11 +17,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get install -y -q shfmt
-      - run: shellcheck tests/*.sh
-      - run: shfmt -d -i 4 -ci tests
-      - run: python3 -m unittest discover -s tests
-      - run: tests/empty_repo.sh
-      - run: python3 bin/constitution_check.py docs/constitution.md
-      - run: |
-          git diff --no-color -U10 --src-prefix=a/ --dst-prefix=b/ "$(git hash-object -t tree /dev/null)" HEAD \
-            | python3 bin/comments_guard.py
+      - run: tests/check.sh

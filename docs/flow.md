@@ -15,6 +15,11 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 - **One order.** A project runs `/speckit.constitution` when it is set up —
   after `python3 tools/factory/bin/init.py` and its blanks — and again only to
   amend its constitution. Every feature's cycle starts at specify, as above.
+- **Each repository counts its own.** Specs are numbered from `001` and
+  decisions from `D-1`, counted in the repository's own `specs/` alone. A
+  repository whose history already carries another sequence's subjects names
+  in `.factory/history-restart` the tag its own count starts after;
+  `bin/history.py fixup` refuses to aim at a commit at or below it.
 - A spec starts from the owner's words ("let's write the spec", or a keyword the
   session offered). It names the intent it implements, or `none` with whose
   request and when.
@@ -63,7 +68,8 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 ## The worktree
 
 Every implement and every code change runs in its own worktree, never in the
-main checkout.
+main checkout. A change to the factory is made in the factory's own checkout,
+never in a project's submodule checkout of it, which only moves with the pin.
 
 1. `git worktree add .claude/worktrees/<NNN-topic> -b <NNN-topic> <base>`, then
    work there. A `cd` does not carry between tool calls: set
@@ -93,8 +99,10 @@ A project that carries the factory as a submodule runs the version its gitlink
 names. Moving the pin is one commit: `git -C <path> fetch --tags`, `git -C
 <path> checkout vX.Y.Z`, `git add <path>`. The commit carries the subject of the
 spec that needs the new version: `bin/history.py fixup` would fold it into the
-spec that moved the pin last. The factory's repository is pushed, tag included,
-before the project that pins it.
+spec that moved the pin last. A release the project takes on its own, with no
+spec that needs it, is one commit changing only the gitlink, subject
+`factory | vX.Y.Z: <what changes for the project>`. The factory's repository
+is pushed, tag included, before the project that pins it.
 
 ## The checkout is shared
 
@@ -133,7 +141,8 @@ the stack's tip after the rebase.
 ## History
 
 - **One commit per spec**: `spec NNN | <sentence>`. Other subjects are
-  `backlog | …`, `docs | …`, `adr NNNN | …`; scaffold and tooling with no spec
+  `backlog | …`, `docs | …`, `adr NNNN | …` and, for a release taken on its
+  own, `factory | vX.Y.Z: …` (§ The pin); scaffold and tooling with no spec
   fold into the root commit. A fix that spans several specs' code gets its own
   commit under the ADR it conforms to.
 - **A fix folds into the commit that introduced its lines**, at once:

@@ -179,6 +179,11 @@ def fixup(lint: list[str]) -> int:
     for sha, _ in resolved:
         if is_ancestor(owner, sha):
             owner = sha
+    restart = numbering_restart()
+    if restart:
+        for sha, _ in resolved:
+            if is_ancestor(sha, restart[1]):
+                raise Refused(short(sha) + " is from before the numbering restarted at " + restart[0])
     base = release_base("HEAD")
     if is_ancestor(owner, base):
         above = [sha for sha, s in history(base + "..HEAD") if not s.startswith(FIXUP) and feature_of(s) == features[0]]
@@ -397,6 +402,21 @@ class Fold:
             return 0
         print("fold: " + self.branch + " " + self.old[:9] + " → " + tip[:9] + ", the old tip is " + backup)
         return 0
+
+
+def numbering_restart() -> tuple[str, str] | None:
+    code, out = run("show", "HEAD:.factory/history-restart")
+    tag = out.decode().strip() if code == 0 else ""
+    if not tag:
+        return None
+    code, out = run("rev-parse", "-q", "--verify", "--end-of-options", tag + "^{commit}")
+    if code == 0:
+        return tag, out.decode().strip()
+    release = latest_release("HEAD")
+    added = git("log", "-1", "--diff-filter=A", "--format=%H", "HEAD", "--", ".factory/history-restart")
+    if release and added and is_ancestor(added, release_base("HEAD")):
+        raise Refused(".factory/history-restart names " + tag + ", which " + release + " carries but no tag is")
+    return None
 
 
 def project_lint() -> list[str]:

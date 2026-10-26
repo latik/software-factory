@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -u
+work=$(mktemp -d) || exit 2
+trap 'rm -rf "$work"' EXIT
+tar -x -C "$work" || exit 2
+bad=()
+while IFS= read -r -d '' file; do
+    name=${file#"$work"/}
+    case "$file" in
+        *.py) python3 -I -c 'import ast, sys; ast.parse(open(sys.argv[1], "rb").read(), sys.argv[1])' "$file" 2>/dev/null || bad+=("$name") ;;
+        *.sh) bash -n "$file" 2>/dev/null || bad+=("$name") ;;
+        *.json) python3 -I -c 'import json, sys; json.load(open(sys.argv[1], encoding="utf-8"))' "$file" 2>/dev/null || bad+=("$name") ;;
+    esac
+done < <(find "$work" -type f -print0)
+[ ${#bad[@]} -eq 0 ] || {
+    printf '%s\n' "${bad[@]}"
+    exit 1
+}
