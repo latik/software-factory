@@ -149,10 +149,15 @@ the stack's tip after the rebase.
   `bin/history.py fixup` picks the `git blame` owner above the latest `v*` tag,
   else the same spec's nearest commit above it; what does not fold is renamed
   `spec NNN | <sentence>`, never ported by hand. `bin/history.py fold` is for
-  fixups made by hand. Both run the project's `HISTORY_LINT` command on every
-  rewritten tree: it reads a tar of files on stdin, exits 0 when they all
-  parse, 1 with the names that do not on stdout, anything else when it cannot
-  tell. A project with nothing to parse passes `HISTORY_LINT='cat >/dev/null'`.
+  fixups made by hand. Both run a lint on every rewritten tree: the command
+  the environment's `HISTORY_LINT` names, split into words and run without a
+  shell, otherwise the project's executable `.factory/history-lint`. It reads
+  a tar of files on stdin, exits 0 when they all parse, 1 with the names that
+  do not on stdout, anything else when it cannot tell; a 1 that names none of
+  the files it was given is a lint that cannot tell, and nothing folds. A
+  project with nothing to parse makes `.factory/history-lint` a shell script
+  that runs `cat >/dev/null`, or exports
+  `HISTORY_LINT="sh -c 'cat >/dev/null'"`.
 - **The latest release tag pins history.** Nothing at or below it is rewritten
   and no fixup aims there; before a fold, check `git tag --contains <target>`.
 - **Look before squashing**: count the spec's commits and answer in one word

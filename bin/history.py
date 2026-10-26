@@ -265,9 +265,14 @@ class Fold:
                 info.size = len(data)
                 tar.addfile(info, io.BytesIO(data))
         done = subprocess.run(self.lint, input=buffer.getvalue(), stdout=subprocess.PIPE)
+        if done.returncode == 0:
+            return []
         if done.returncode > 1:
             raise RuntimeError(" ".join(self.lint) + " could not parse (exit " + str(done.returncode) + ")")
-        return done.stdout.decode().split() if done.returncode == 1 else []
+        names = [name for name in done.stdout.decode(errors="replace").split() if name in named]
+        if not names:
+            raise RuntimeError(" ".join(self.lint) + " failed but named no file it was given")
+        return names
 
     def parses(self, fix: str, order: list[str], trees: list[str], lo: int, hi: int) -> str | None:
         paths = lines("diff-tree", "--no-commit-id", "--name-only", "-r", fix)
@@ -285,9 +290,10 @@ class Fold:
                     before["before-" + name] = original[path]
         if not named:
             return None
-        failed = [name for name in self.lint_blobs(named) if name in named]
-        if failed:
-            excused = set(self.lint_blobs({b: before[b] for b in ("before-" + n for n in failed) if b in before}))
+        failed = self.lint_blobs(named)
+        earlier = {b: before[b] for b in ("before-" + n for n in failed) if b in before}
+        if earlier:
+            excused = set(self.lint_blobs(earlier))
             failed = [name for name in failed if "before-" + name not in excused]
         if failed:
             return "does not parse once folded: " + where[failed[0]]
@@ -447,11 +453,11 @@ def main() -> int:
                 raise Refused("HEAD is detached; name the branch")
             branch = out.decode().strip()
         return Fold(branch, lint).run()
-    except Refused as refusal:
-        if refusal.changed:
+    except (Refused, RuntimeError) as refusal:
+        if getattr(refusal, "changed", False):
             print(args.command + ": " + str(refusal), file=sys.stderr)
         else:
-            advice = ", so commit it under its own subject" if args.command == "fixup" else ""
+            advice = ", so commit it under its own subject" if args.command == "fixup" and isinstance(refusal, Refused) else ""
             print(args.command + ": " + str(refusal) + "; nothing changed" + advice, file=sys.stderr)
         return 1
 
