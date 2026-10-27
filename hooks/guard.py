@@ -180,9 +180,16 @@ def check(rule, rel, path, tool_input, new):
         return message.replace("{found}", found_text(rule, pattern, hit, new)) if hit else None
     if kind == "removed":
         pattern = compile_pattern(rule, "pattern")
-        for old, fresh in edit_pairs(tool_input):
-            if pattern.search(old) and not pattern.search(fresh):
-                return message
+        pairs = edit_pairs(tool_input)
+        if "content" in tool_input and os.path.isfile(path):
+            try:
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    pairs = [(handle.read(), tool_input["content"] or "")]
+            except OSError as error:
+                return "The file cannot be read to count what the write removes: " + str(error)
+        before = sum(len(pattern.findall(old)) for old, _ in pairs)
+        if sum(len(pattern.findall(fresh)) for _, fresh in pairs) < before:
+            return message
     return None
 
 

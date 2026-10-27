@@ -97,7 +97,7 @@ def check(tip: str) -> int:
         if git("rev-parse", "--is-shallow-repository") == "true":
             git("fetch", "-q", "--unshallow", "--tags", "origin")
         else:
-            git("fetch", "-q", "--tags", "origin")
+            run("fetch", "-q", "--tags", "origin")
     failures = []
     release = latest_release(tip)
     restart = numbering_restart(tip)

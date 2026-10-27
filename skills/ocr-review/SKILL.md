@@ -26,7 +26,7 @@ Save the JSON to the scratchpad. Every `reviewable_files` entry must end reviewe
 
 One `general-purpose` subagent per batch, all launched in one message, in the background. Each gets this, with the paths filled in:
 
-> You are the host agent of open-code-review in delegation mode. Repository: `<worktree>`. The change: `<git diff HEAD | git diff <base branch>...HEAD>`. Business context: `specs/<NNN>/spec.md`, read as needed.
+> You are the host agent of open-code-review in delegation mode. Repository: `<worktree>`. The change: `<git diff HEAD | git diff <base branch>...HEAD>`. Business context: `specs/<NNN-topic>/spec.md`, read as needed.
 > READ-ONLY: never edit, stage, commit, stash or checkout; none of the tools `.factory/review.md` names.
 > Read the batch file and its rule file(s). For each file: get its diff, review it against its rule, reading callers, contracts and config as needed; mark it reviewed or skipped with a reason. Do not stop at the first finding. Precision over recall: drop likely false positives. Lines refer to the new file.
 > Write `{"total_files", "reviewed_files", "skipped_files": [{path, reason}], "coverage_rate", "comments": [{path, start_line, end_line, category, severity, content}]}` to `<result path>` and reply with counts by severity and the coverage rate.

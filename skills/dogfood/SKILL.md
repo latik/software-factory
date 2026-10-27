@@ -44,7 +44,7 @@ mkdir -p {OUTPUT_DIR}/screenshots {OUTPUT_DIR}/videos
 Copy the report template into the output directory and fill in the header fields:
 
 ```bash
-cp {SKILL_DIR}/templates/dogfood-report-template.md {OUTPUT_DIR}/report.md
+cp ${CLAUDE_SKILL_DIR}/templates/dogfood-report-template.md {OUTPUT_DIR}/report.md
 ```
 
 Start a named session:

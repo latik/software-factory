@@ -35,7 +35,7 @@ The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → 
 
 **`/codex-review`** — its steps 1–2, in the background, output to the scratchpad. It takes minutes; don't poll, the notification comes.
 
-**Security** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`. Read `CLAUDE.md`, the factory's `docs/review.md` pass 5, `.factory/review.md` and `specs/<NNN>/spec.md`. The change is the diff in `<scratchpad>/security.diff`. Apply the `security-review` skill's criteria to that file; do not let it compute a diff of its own, which reads the remote's default branch. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with file:line, the attack (who sends what, what they reach) and severity." The project's focus is `.factory/review.md` § Pass 5.
+**Security** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`. Read `CLAUDE.md`, the factory's `docs/review.md` pass 5, `.factory/review.md` and `specs/<NNN-topic>/spec.md`. The change is the diff in `<scratchpad>/security.diff`. Apply the `security-review` skill's criteria to that file; do not let it compute a diff of its own, which reads the remote's default branch. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with file:line, the attack (who sends what, what they reach) and severity." The project's focus is `.factory/review.md` § Pass 5.
 
 **Over-engineering** — a `general-purpose` Agent, in the background, given the reviewer `.factory/review.md` names, applied to `git diff <base>...HEAD`, READ-ONLY, its list returned as is. It hunts only what can be deleted: reinvention, abstractions with one implementation, dead flexibility. Bugs are not its job. Without one named, skip it in one line.
 
@@ -45,7 +45,7 @@ The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → 
 
 ## 3. Spec
 
-`specs/<NNN>/spec.md` is the ticket. Every FR, SC and acceptance scenario maps to the code that does it and the test that proves it:
+`specs/<NNN-topic>/spec.md` is the ticket. Every FR, SC and acceptance scenario maps to the code that does it and the test that proves it:
 
 | FR / SC | where (file:line, test) | ✅ / ⚠️ / ❌ |
 

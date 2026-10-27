@@ -175,6 +175,9 @@ the stack's tip after the rebase.
   leaving no arm, or exports `HISTORY_LINT="sh -c 'cat >/dev/null'"`.
 - **The latest release tag pins history.** Nothing at or below it is rewritten
   and no fixup aims there; before a fold, check `git tag --contains <target>`.
+  The gates run `bin/history.py check HEAD`: a fix aimed at or below the
+  latest release or at no commit, and a release tag over a pending fix, fail
+  them.
 - **Look before squashing**: count the spec's commits and answer in one word
   ("already one" / "N, squashing") — an earlier session may have done it.
 - Rewrites keep a backup tag until the rewritten history is pushed, then delete

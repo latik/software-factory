@@ -20,7 +20,7 @@ part, or widen a contract the product's part says needs an ADR first? The
 invariants are listed in `.factory/review.md`. Any of these is Important by
 definition — they are the invariants the whole design rests on.
 
-**2 · Specification.** Does the diff do what `specs/NNN/spec.md` says, no less
+**2 · Specification.** Does the diff do what `specs/NNN-topic/spec.md` says, no less
 and no more? Behaviour that no spec describes is a defect regardless of test
 results (I, X). Scope creep hides best in "while I was in there" — name it when
 you see it, and send the idea to `specs/BACKLOG.md` instead.
