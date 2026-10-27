@@ -41,7 +41,9 @@ def factory_files():
 
 
 def words(findings):
-    expressions = [(line, re.compile(line, re.IGNORECASE)) for line in declared_lines(WORDS)]
+    expressions = [(line, re.compile(line, re.IGNORECASE)) for line in declared_lines(WORDS) if not BLANK.search(line)]
+    if not expressions:
+        findings.append(f"{WORDS}: no expression, so the word check would pass on nothing")
     checked = 0
     for path in factory_files():
         checked += 1

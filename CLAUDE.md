@@ -24,10 +24,11 @@ What `docs/flow.md` leaves to the stack.
 
 - **Where each step runs.** On the session machine, in
   `~/Dev/projects/factory`; Remote Control offers this checkout on its own.
-  CI is GitHub Actions, `.github/workflows/tests.yml`.
+  CI is GitHub Actions, `.github/workflows/gates.yml`.
 - **A worktree's stack.** None: `git worktree add .claude/worktrees/NNN-topic -b
   NNN-topic main`, and the gates run in it as they are.
-- **The gates.** `tests/check.sh`, the same steps CI runs.
+- **The gates.** `.factory/check`, which runs `tests/check.sh`, the same steps
+  CI runs.
 - **Subagents.** `python3 -m unittest tests.<module>` on the modules they
   touched; `tests/check.sh` is the session's, once the change is whole.
 - **Walks.** The factory keeps no test plan; a spec's exit criterion is walked

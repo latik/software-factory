@@ -4,12 +4,14 @@ import fnmatch
 import json
 import os
 import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 
 DECLARATIONS = ".factory/guard.json"
-SNAPSHOTS = os.path.join(tempfile.gettempdir(), "factory-guard")
+SNAPSHOTS = os.path.join(tempfile.gettempdir(), "factory-guard-" + str(os.getuid()))
 REGEX_META = re.compile(r"[\\^$|?+()\[\]{}]")
 
 ENGLISH = ("English everywhere in code - identifiers, comments, logs (principle IX). Found: {found}\n"
@@ -21,6 +23,8 @@ NON_LATIN = ("[Ѐ-ԯᲀ-᲏ᴫᵸ᷸ⷠ-ⷿ⹃Ꙁ-ꚟ︮︯"
              "\U0001e030-\U0001e06d\U0001e08f]")
 ASSERT_WORDS = r"\b(assert\w*|expect|shouldReceive|willReturn)\b"
 UNDONE = "The command changed it; the change was undone."
+KEPT = "The command changed it outside the repository or past undoing; put it back by hand."
+BLANK = re.compile(rb"\[\[blank:\s*(.*?)\]\]")
 
 
 def fail(message):
@@ -150,11 +154,19 @@ def applies(rule, rel, path, root, code, tests, exempt):
     return True
 
 
+def holds_blank(file):
+    try:
+        with open(file, "rb") as handle:
+            return any(BLANK.search(line) for line in handle.read().splitlines())
+    except OSError:
+        return False
+
+
 def check(rule, rel, path, tool_input, new):
     kind = rule.get("kind")
     message = rule.get("message", "")
     if kind == "protected":
-        return message
+        return None if holds_blank(path) else message
     if kind == "new-root-file":
         if "/" not in rel and os.path.splitext(rel)[1] and not os.path.exists(path):
             return message
@@ -192,7 +204,7 @@ def protected_files(root, rules):
             for rel in listed:
                 if path_matches(rule["paths"], rel):
                     files.setdefault(rel, rule.get("message", ""))
-    return files
+    return {rel: message for rel, message in files.items() if not holds_blank(os.path.join(root, rel))}
 
 
 def encoded(file):
@@ -203,12 +215,50 @@ def encoded(file):
         return None
 
 
+def standing(file):
+    try:
+        status = os.lstat(file)
+        return encoded(file) if stat.S_ISREG(status.st_mode) else False
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return False
+
+
+def put_back(root, file, before):
+    if os.path.commonpath([root, os.path.realpath(os.path.dirname(file))]) != root:
+        return False
+    if os.path.isdir(file) and not os.path.islink(file):
+        shutil.rmtree(file)
+    elif os.path.lexists(file):
+        os.remove(file)
+    if before is not None:
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        with open(file, "wb") as handle:
+            handle.write(base64.b64decode(before))
+    return True
+
+
 def snapshot_of(payload):
     key = payload.get("tool_use_id") or payload.get("session_id") or "bash"
     return os.path.join(SNAPSHOTS, re.sub(r"[^A-Za-z0-9_-]", "_", key) + ".json")
 
 
+def private(directory):
+    try:
+        status = os.lstat(directory)
+    except OSError:
+        return False
+    return stat.S_ISDIR(status.st_mode) and status.st_uid == os.getuid() and not status.st_mode & 0o077
+
+
+def inside(rel):
+    return not os.path.isabs(rel) and os.path.normpath(rel).split(os.sep)[0] != ".."
+
+
 def restore(store):
+    if not private(SNAPSHOTS):
+        sys.exit(0)
     try:
         with open(store, encoding="utf-8") as handle:
             snapshot = json.load(handle)
@@ -217,16 +267,16 @@ def restore(store):
     os.remove(store)
     refusals = []
     for rel, (before, message) in sorted(snapshot["files"].items()):
-        file = os.path.join(snapshot["root"], rel)
-        if encoded(file) == before:
+        if not inside(rel):
             continue
-        if before is None:
-            os.remove(file)
-        else:
-            os.makedirs(os.path.dirname(file), exist_ok=True)
-            with open(file, "wb") as handle:
-                handle.write(base64.b64decode(before))
-        refusals.append("BLOCKED " + rel + "\n" + message + "\n" + UNDONE)
+        file = os.path.join(snapshot["root"], rel)
+        if standing(file) == before:
+            continue
+        try:
+            undone = put_back(os.path.realpath(snapshot["root"]), file, before)
+        except OSError:
+            undone = False
+        refusals.append("BLOCKED " + rel + "\n" + message + "\n" + (UNDONE if undone else KEPT))
     if refusals:
         fail("\n".join(refusals))
     sys.exit(0)
@@ -245,7 +295,12 @@ def bash(payload):
         fail("BLOCKED every edit\nguard.json: " + problem)
     files = protected_files(root, declarations.get("rules") or [])
     if files:
-        os.makedirs(SNAPSHOTS, exist_ok=True)
+        try:
+            os.makedirs(SNAPSHOTS, mode=0o700, exist_ok=True)
+        except OSError:
+            pass
+        if not private(SNAPSHOTS):
+            fail("BLOCKED every command\n" + SNAPSHOTS + " is not a directory only this user may read and write")
         with open(store, "w", encoding="utf-8") as handle:
             json.dump({"root": root, "files": {rel: [encoded(os.path.join(root, rel)), message]
                                                for rel, message in files.items()}}, handle)

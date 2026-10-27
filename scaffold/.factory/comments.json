@@ -1,5 +1,6 @@
 {
-  "judged": ["[[blank: the extensions of the files that hold code]]"],
+  "judged": ["[[blank: the extensions of the files that hold code whose comments start with // or /*; an empty list where none]]"],
+  "hash": ["[[blank: the extensions of the files that hold code whose comments start with #; an empty list where none]]"],
   "directives": [],
   "conventions": "the factory's conventions § Comments"
 }

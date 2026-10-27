@@ -63,7 +63,7 @@ Note: This clarification workflow is expected to run (and be completed) BEFORE i
 
 Execution steps:
 
-1. Run `${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --paths-only` from repo root **once** (combined `--json --paths-only` mode / `-Json -PathsOnly`). Parse minimal JSON payload fields:
+1. Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> ${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --paths-only` from repo root **once** (combined `--json --paths-only` mode / `-Json -PathsOnly`), with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse minimal JSON payload fields:
    - `FEATURE_DIR`
    - `FEATURE_SPEC`
    - (Optionally capture `IMPL_PLAN`, `TASKS` for future chained flows.)

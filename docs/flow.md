@@ -15,6 +15,18 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 - **One order.** A project runs `/speckit.constitution` when it is set up —
   after `python3 tools/factory/bin/init.py` and its blanks — and again only to
   amend its constitution. Every feature's cycle starts at specify, as above.
+- **The adoption is `1.0.0`.** The constitution init writes is unadopted at
+  `0.1.0`, and filling a blank before the last raises nothing; the commit that
+  fills its last blank adopts it and raises it to `1.0.0`, which
+  `bin/constitution_check.py` holds it to, as it holds a constitution first
+  committed with no blank. Until then the guard leaves it, like any protected
+  file that still holds a blank, open to edit.
+- **The gates run from set-up.** `.factory/check` runs the factory's gates
+  over the whole project, then the stack's. The installing commit still holds
+  blanks, which they refuse; the commit that fills the last one is the first
+  they pass, before any code. Before the first code the stack's blank says it
+  has none yet, since a stack's tools may refuse an empty project; the
+  stack's gates join with the task that writes the first code.
 - **Each repository counts its own.** Specs are numbered from `001` and
   decisions from `D-1`, counted in the repository's own `specs/` alone. A
   repository whose history already carries another sequence's subjects names
@@ -121,12 +133,10 @@ turn runs.
 - To move history under someone else's uncommitted edits, do not stash: rewrite
   in a temporary worktree, check the rewritten tip's tree, then
   `git reset --soft <tip>` in the main checkout.
-- `.specify/feature.json` is one pointer for every session, and per checkout:
-  it is never committed (`.specify/.gitignore` ignores it), and no script needs
-  it to find the project's root. Before a spec-kit
-  script, compare it with the spec you are on; if it names another, do not run
-  `setup-plan.sh` or `setup-tasks.sh` — copy the template into your own
-  `specs/NNN-…/` by hand, and leave the pointer alone.
+- A spec-kit script is told the spec it works on:
+  `SPECIFY_FEATURE_DIRECTORY=specs/NNN-…`, the spec the session is on. No
+  shared pointer decides it, so two sessions on two specs never write into
+  each other's.
 - Parallel specs collide on names each session invents from "now" or from a
   small alphabet (timestamped versions, short prefixes). Read the base's
   current tip before naming one; at the rebase, rename yours rather than the
@@ -142,9 +152,13 @@ the stack's tip after the rebase.
 
 - **One commit per spec**: `spec NNN | <sentence>`. Other subjects are
   `backlog | …`, `docs | …`, `adr NNNN | …` and, for a release taken on its
-  own, `factory | vX.Y.Z: …` (§ The pin); scaffold and tooling with no spec
-  fold into the root commit. A fix that spans several specs' code gets its own
-  commit under the ADR it conforms to.
+  own and for the commit that installs the factory, `factory | vX.Y.Z: …`
+  (§ The pin); scaffold and tooling with no spec fold into the root commit,
+  which the history tools fold into while no release tag stands above it. A
+  fix that makes its target's subject false is committed as
+  `git commit --fixup=amend:<target>` with the new subject, and folds with
+  it. A fix that spans several specs' code gets its own commit under the ADR
+  it conforms to.
 - **A fix folds into the commit that introduced its lines**, at once:
   `bin/history.py fixup` picks the `git blame` owner above the latest `v*` tag,
   else the same spec's nearest commit above it; what does not fold is renamed
@@ -154,10 +168,11 @@ the stack's tip after the rebase.
   shell, otherwise the project's executable `.factory/history-lint`. It reads
   a tar of files on stdin, exits 0 when they all parse, 1 with the names that
   do not on stdout, anything else when it cannot tell; a 1 that names none of
-  the files it was given is a lint that cannot tell, and nothing folds. A
-  project with nothing to parse makes `.factory/history-lint` a shell script
-  that runs `cat >/dev/null`, or exports
-  `HISTORY_LINT="sh -c 'cat >/dev/null'"`.
+  the files it was given is a lint that cannot tell, and nothing folds. Init
+  writes that contract into `.factory/history-lint` with one blank, an arm
+  per kind of file the project parses; a lint that still holds the blank
+  folds nothing. A project with nothing to parse deletes the blank's line,
+  leaving no arm, or exports `HISTORY_LINT="sh -c 'cat >/dev/null'"`.
 - **The latest release tag pins history.** Nothing at or below it is rewritten
   and no fixup aims there; before a fold, check `git tag --contains <target>`.
 - **Look before squashing**: count the spec's commits and answer in one word
@@ -176,8 +191,9 @@ the stack's tip after the rebase.
 
 ## Before every commit
 
-Run the comment gate, then grep the one-liners it cannot see: `#` comments and
-comments trailing code. A cited source must hold the why — the gate checks the
+Run the comment gate, then grep the one-liners it cannot see: comments
+trailing code, and `#` comments in files `.factory/comments.json` does not
+declare under `hash`. A cited source must hold the why — the gate checks the
 form, not that the source exists. The same goes for code from subagents.
 
 A commit that amends a constitution raises its `**Version:**` line in the same

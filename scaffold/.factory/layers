@@ -4,9 +4,12 @@ factory .claude/skills/*
 factory .gitmodules
 
 product CLAUDE.md
+product README.md
 product .gitignore
 product .claude/settings.json
 product .factory/*
 product .specify/*
 product specs/*
+product docs/*
+stack .github/*
 [[blank: a layer line for each path of the project's own code]]

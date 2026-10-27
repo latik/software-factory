@@ -16,10 +16,24 @@ BARE_TODO = re.compile(r"\b(TODO|FIXME)\b(?!\(#\d+\))", re.ASCII)
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.ASCII)
 OPENS_MID_BLOCK = re.compile(r"^\*(\s|/|$)", re.ASCII)
 BLOCK_OPENER = re.compile(r"^/\*+")
+TRIPLE = re.compile(r"\"\"\"|'''")
+HEREDOC = re.compile(r"(?<![\w<])<<-?\\?(['\"]?)([A-Z_][A-Z0-9_]*)\1(?=[\s;|&)<>]|$)(?!>>[\s\"']|>>$)")
 
 
 def trim(text, characters=PHP_WHITESPACE):
     return text.strip(characters)
+
+
+def still_quoted(quoted, text):
+    if quoted is not None and not TRIPLE.fullmatch(quoted):
+        return None if text == quoted else quoted
+    for token in TRIPLE.findall(text):
+        if quoted is None:
+            quoted = token
+        elif token == quoted:
+            quoted = None
+    heredoc = HEREDOC.search(re.split(r"\s#", text, maxsplit=1)[0]) if quoted is None else None
+    return heredoc.group(2) if heredoc else quoted
 
 
 def load():
@@ -29,11 +43,19 @@ def load():
         return json.load(handle)
 
 
+def extensions(listed):
+    return re.compile(r"\.(" + "|".join(map(re.escape, listed)) + r")$") if listed else None
+
+
+def declared(pattern, path):
+    return pattern is not None and pattern.search(path) is not None
+
+
 class Gate:
     def __init__(self, declarations):
-        judged = declarations.get("judged") or []
         directives = declarations.get("directives") or []
-        self.judged = re.compile(r"\.(" + "|".join(map(re.escape, judged)) + r")$") if judged else None
+        self.judged = extensions(declarations.get("judged"))
+        self.hash = extensions(declarations.get("hash"))
         self.directive = re.compile("^(" + "|".join(map(re.escape, directives)) + ")") if directives else None
         self.conventions = declarations.get("conventions") or "the factory's conventions § Comments"
         self.violations = []
@@ -73,12 +95,20 @@ class Gate:
         if BARE_TODO.search(text):
             self.violations.append(f"{file}:{number}: TODO or FIXME without a tracker reference, as in TODO(#123):")
 
+    def line_comment(self, file, number, added, raw, text, marker):
+        body = trim(text.lstrip(marker))
+        self.comment.append({"line": number, "added": added,
+                             "prose": not body.startswith("@") and self.prose(body), "tag": False, "text": body})
+        self.judge_line(file, number, added, raw, text)
+
     def run(self, diff):
         file = None
         header = False
         in_block = False
         after_tag = False
         fresh = False
+        hashed = False
+        quoted = None
         line = 0
 
         for raw_row in diff.split(b"\n"):
@@ -88,11 +118,13 @@ class Gate:
                 file = None
                 header = True
                 in_block = False
+                quoted = None
                 continue
 
             if header and row.startswith("+++ "):
                 path = row[4:]
-                judged = self.judged is not None and self.judged.search(path) is not None
+                hashed = declared(self.hash, path)
+                judged = hashed or declared(self.judged, path)
                 file = path[2:] if path.startswith("b/") and judged else None
                 continue
 
@@ -101,6 +133,7 @@ class Gate:
                 self.close(file)
                 header = False
                 in_block = False
+                quoted = None
                 fresh = True
                 line = int(hunk.group(1))
                 continue
@@ -122,6 +155,14 @@ class Gate:
             opens_mid_block = fresh and OPENS_MID_BLOCK.match(text) is not None
             fresh = False
 
+            if hashed:
+                if quoted is None and text.startswith("#") and not (number == 1 and text.startswith("#!")):
+                    self.line_comment(file, number, added, raw, text, "#")
+                else:
+                    self.close(file)
+                    quoted = still_quoted(quoted, text)
+                continue
+
             if in_block or text.startswith("/*") or opens_mid_block:
                 if not in_block:
                     self.close(file)
@@ -141,11 +182,7 @@ class Gate:
                 continue
 
             if text.startswith("//"):
-                body = trim(text.lstrip("/"))
-                self.comment.append({"line": number, "added": added,
-                                     "prose": not body.startswith("@") and self.prose(body), "tag": False,
-                                     "text": body})
-                self.judge_line(file, number, added, raw, text)
+                self.line_comment(file, number, added, raw, text, "/")
                 continue
 
             self.close(file)
@@ -166,10 +203,11 @@ def main():
         sys.exit(1)
 
     declarations = load()
-    if not declarations.get("judged"):
+    listed = (declarations.get("judged") or []) + (declarations.get("hash") or [])
+    if not listed:
         sys.stderr.write(f"comments-check: no files declared to read; python3 tools/factory/bin/init.py writes {DECLARATIONS}\n")
         sys.exit(1)
-    for extension in declarations["judged"]:
+    for extension in listed:
         blank = BLANK.search(extension)
         if blank:
             sys.stderr.write(f"comments-check: {DECLARATIONS}: blank: {blank.group(1)}; "

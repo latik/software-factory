@@ -23,8 +23,10 @@ adds its own in its conventions document; these it does not restate.
 6. No TODO/FIXME without a tracker reference (`TODO(#123):`).
 
 Rules 1, 2, 3, 4 and 6 are the comment gate, `bin/comments_guard.py`, over the
-lines a change adds, in the files `.factory/comments.json` declares; rule 3 is
-judged by its source, not by its wording. Rule 5 stays with review.
+lines a change adds, in the files `.factory/comments.json` declares: `judged`
+for comments that start with `//` or `/*`, `hash` for those that start with
+`#`, outside a heredoc whose word follows `<<` and a triple-quoted string;
+rule 3 is judged by its source, not by its wording. Rule 5 stays with review.
 
 ```
 // bad — prose, and in the wrong language

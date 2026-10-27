@@ -57,7 +57,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
-1. Run `${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
+1. Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> ${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --require-tasks --include-tasks` from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
    - Treat checklist markers as a read-only gate: scan checkbox state, report status, and ask before proceeding when needed; do NOT modify checklist files or markers

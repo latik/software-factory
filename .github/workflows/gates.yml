@@ -1,4 +1,4 @@
-name: tests
+name: gates
 
 on: [push, pull_request]
 
@@ -6,7 +6,7 @@ permissions:
   contents: read
 
 jobs:
-  tests:
+  gates:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -17,4 +17,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get install -y -q shfmt
-      - run: tests/check.sh
+      - run: .factory/check

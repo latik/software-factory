@@ -4,11 +4,15 @@
 
 **Created**: [DATE]
 
-**Intent**: [number of the intent this implements in the project's intent list, where it keeps one, or `none — <whose request, when>`]
+**Intent**: [the spec's source: the number of the intent this implements in the project's intent list, where it keeps one, or `none — <whose request, when>`]
 
 **Status**: Draft
 
 **Input**: User description: "$ARGUMENTS"
+
+## Why
+
+[What is wrong or missing today, for whom, and what it costs them]
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -118,6 +122,18 @@
 - **SC-002**: [Measurable metric, e.g., "System handles 1000 concurrent users without degradation"]
 - **SC-003**: [User satisfaction metric, e.g., "90% of users successfully complete primary task on first attempt"]
 - **SC-004**: [Business metric, e.g., "Reduce support tickets related to [X] by 50%"]
+
+## Out of scope
+
+- [What this feature deliberately does not do, and why]
+
+## Exit criterion
+
+[What a person or a machine walks to close this spec: the scenario, where it runs, and what should be seen]
+
+## Test plan
+
+- **[###]-1** [What is checked and what should happen]
 
 ## Assumptions
 

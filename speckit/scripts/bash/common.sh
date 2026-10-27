@@ -80,102 +80,19 @@ get_repo_root() {
 
 # Get current feature name from explicit state only.
 # Returns the feature identifier or empty string if none is set.
-# Feature state is set by SPECIFY_FEATURE (from create-new-feature or
-# the git extension) or implicitly via .specify/feature.json.
+# Feature state is set by SPECIFY_FEATURE (from the git extension).
 get_current_branch() {
     if [[ -n "${SPECIFY_FEATURE:-}" ]]; then
         echo "$SPECIFY_FEATURE"
         return
     fi
 
-    # No explicit feature set — caller must handle this via feature.json
-    # in get_feature_paths(). Return empty to signal "unknown".
+    # No explicit feature set — get_feature_paths() falls back to the
+    # feature directory's name. Return empty to signal "unknown".
     echo ""
 }
 
-# Safely read .specify/feature.json's "feature_directory" value.
-# Prints the raw value (possibly relative) to stdout, or empty string if the file
-# is missing, unparseable, or does not contain the key. Always returns 0 so callers
-# under `set -e` cannot be aborted by parser failure.
-# Parser order mirrors the historical get_feature_paths behavior: jq -> python3 -> grep/sed.
-read_feature_json_feature_directory() {
-    local repo_root="$1"
-    local fj="$repo_root/.specify/feature.json"
-    [[ -f "$fj" ]] || { printf '%s' ''; return 0; }
-
-    # Try parsers in order (jq -> python3 -> grep/sed), falling through on
-    # failure. Selection is by *parse success*, not mere availability: on
-    # Windows `python3` commonly resolves to the Microsoft Store App Execution
-    # Alias stub, which passes `command -v` but fails at runtime (exit 49), so
-    # an availability-gated `elif` would pick python3, swallow its failure, and
-    # never reach the grep/sed fallback -- leaving feature.json unreadable even
-    # though it is valid (issue #3304).
-    local _fd=''
-    if command -v jq >/dev/null 2>&1; then
-        if ! _fd=$(jq -r '.feature_directory // empty' "$fj" 2>/dev/null); then
-            _fd=''
-        fi
-    fi
-    if [[ -z "$_fd" ]] && command -v python3 >/dev/null 2>&1; then
-        # Use Python so pretty-printed/multi-line JSON still parses correctly.
-        if ! _fd=$(python3 -c "import json,sys; d=json.load(open(sys.argv[1])); v=d.get('feature_directory'); print(v if v else '')" "$fj" 2>/dev/null); then
-            _fd=''
-        fi
-    fi
-    if [[ -z "$_fd" ]]; then
-        # Last-resort single-line grep/sed fallback. The `|| true` guards against
-        # grep returning 1 (no match) aborting under `set -e` / `pipefail`.
-        _fd=$( { grep -E '"feature_directory"[[:space:]]*:' "$fj" 2>/dev/null || true; } \
-            | head -n 1 \
-            | sed -E 's/^[^:]*:[[:space:]]*"([^"]*)".*$/\1/' )
-    fi
-
-    printf '%s' "$_fd"
-    return 0
-}
-
-# Persist a feature_directory value to .specify/feature.json.
-# Writes only when the file is missing or the value differs from what's stored.
-# Accepts the raw (possibly relative) path — callers should pass the original
-# user-supplied value, not the normalized absolute path.
-_persist_feature_json() {
-    local repo_root="$1"
-    local feature_dir_value="$2"
-    local fj="$repo_root/.specify/feature.json"
-
-    # Strip repo_root prefix if the value is absolute and under repo_root
-    if [[ "$feature_dir_value" == "$repo_root/"* ]]; then
-        feature_dir_value="${feature_dir_value#"$repo_root/"}"
-    fi
-
-    # Read current value (if any) and skip write when unchanged
-    local current_val
-    current_val=$(read_feature_json_feature_directory "$repo_root")
-    if [[ "$current_val" == "$feature_dir_value" ]]; then
-        return 0
-    fi
-
-    # Ensure .specify/ directory exists
-    mkdir -p "$repo_root/.specify"
-
-    # Write feature.json — prefer jq for safe JSON, fall back to printf
-    if command -v jq >/dev/null 2>&1; then
-        jq -cn --arg fd "$feature_dir_value" '{feature_directory:$fd}' > "$fj"
-    else
-        printf '{"feature_directory":"%s"}\n' "$(json_escape "$feature_dir_value")" > "$fj"
-    fi
-}
-
 get_feature_paths() {
-    # Read-only callers (e.g. check-prerequisites.sh --paths-only) pass
-    # --no-persist so pure path resolution never writes .specify/feature.json,
-    # which would dirty the working tree or overwrite a pinned value (issue #3025).
-    local no_persist=false
-    if [[ "${1:-}" == "--no-persist" ]]; then
-        no_persist=true
-        shift
-    fi
-
     # Split decl/assignment so a SPECIFY_INIT_DIR validation failure in
     # get_repo_root propagates as a hard error instead of being masked by `local`.
     local repo_root
@@ -183,38 +100,21 @@ get_feature_paths() {
     local current_branch
     current_branch=$(get_current_branch)
 
-    # Resolve feature directory.  Priority:
-    #   1. SPECIFY_FEATURE_DIRECTORY env var (explicit override)
-    #   2. .specify/feature.json "feature_directory" key (persisted by specify command)
-    #   3. Error — no feature context available
+    # The feature directory is the one the caller names in
+    # SPECIFY_FEATURE_DIRECTORY, and only that one: no pointer shared by every
+    # session in the checkout is read or written.
     local feature_dir
     if [[ -n "${SPECIFY_FEATURE_DIRECTORY:-}" ]]; then
         feature_dir="$SPECIFY_FEATURE_DIRECTORY"
         # Normalize relative paths to absolute under repo root
         [[ "$feature_dir" != /* ]] && feature_dir="$repo_root/$feature_dir"
-        # Persist to feature.json so future sessions without the env var still
-        # work — unless the caller opted out for read-only resolution (#3025).
-        if [[ "$no_persist" != true ]]; then
-            _persist_feature_json "$repo_root" "$SPECIFY_FEATURE_DIRECTORY"
-        fi
-    elif [[ -f "$repo_root/.specify/feature.json" ]]; then
-        local _fd
-        _fd=$(read_feature_json_feature_directory "$repo_root")
-        if [[ -n "$_fd" ]]; then
-            feature_dir="$_fd"
-            # Normalize relative paths to absolute under repo root
-            [[ "$feature_dir" != /* ]] && feature_dir="$repo_root/$feature_dir"
-        else
-            echo "ERROR: Feature directory not found. Set SPECIFY_FEATURE_DIRECTORY or ensure .specify/feature.json contains feature_directory." >&2
-            return 1
-        fi
     else
-        echo "ERROR: Feature directory not found. Set SPECIFY_FEATURE_DIRECTORY or run the specify command to create .specify/feature.json." >&2
+        echo "ERROR: Feature directory not set. Run with SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic>, the spec this session is on." >&2
         return 1
     fi
 
     # When no branch context exists (no SPECIFY_FEATURE, feature resolved via
-    # SPECIFY_FEATURE_DIRECTORY or feature.json), fall back to the feature
+    # SPECIFY_FEATURE_DIRECTORY), fall back to the feature
     # directory basename so CURRENT_BRANCH is a usable identifier rather than
     # an empty, misleading value (issue #3026).
     if [[ -z "$current_branch" ]]; then

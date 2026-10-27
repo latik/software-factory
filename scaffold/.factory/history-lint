@@ -1,3 +1,16 @@
 #!/usr/bin/env bash
-# [[blank: read a tar of files on stdin, exit 0 when they all parse, 1 with the names that do not]]
-exit 2
+set -u
+work=$(mktemp -d) || exit 2
+trap 'rm -rf "$work"' EXIT
+tar -x -C "$work" || exit 2
+bad=()
+while IFS= read -r -d '' file; do
+    name=${file#"$work"/}
+    case "$name" in
+        # [[blank: one arm per kind of file the project parses, as *.json) python3 -I -c 'import json, sys; json.load(open(sys.argv[1]))' "$file" 2>/dev/null || bad+=("$name") ;; and none where it parses nothing]]
+    esac
+done < <(find "$work" -type f -print0)
+[ ${#bad[@]} -eq 0 ] || {
+    printf '%s\n' "${bad[@]}"
+    exit 1
+}

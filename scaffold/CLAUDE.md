@@ -18,9 +18,10 @@ through the links in `.claude/skills/` and its guard through
 
 What the factory's `flow.md` leaves to the stack.
 
-- **Where each step runs.** [[blank: where sessions, worktrees and pipelines run]]
+- **Where each step runs.** [[blank: where sessions, worktrees and pipelines run, and how a remote session reaches a new checkout]]
 - **A worktree's stack.** [[blank: what a worktree needs before its gates run]]
-- **The gates.** [[blank: the one command that runs every gate]]
+- **The gates.** `.factory/check`, the same steps CI runs
+  (`.github/workflows/gates.yml`).
 - **Subagents.** [[blank: the targeted tests a subagent runs on what it touched]]
 - **Walks.** [[blank: the command that prints each walk as row, kind and reason]]
 - **Documents.** [[blank: the language the project's documents are written in]]

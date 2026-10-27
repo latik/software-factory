@@ -5,6 +5,8 @@ by a machine where it can be and by a person only where it cannot. It runs in
 whatever test runner the project uses: a browser test for a page, a test that
 runs the built command for a command-line project.
 
+- **The rows are the spec's.** A spec's test plan is the Test plan section
+  of its `spec.md`, one row per line, `**NNN-k**` and what is checked.
 - **One test per row.** Its title starts with the row's number exactly as the
   test plan prints it (`009-1`, `045-3`), followed by a space.
 - **The kind is a tag.** One per walk, such as `@words` for a row that reads

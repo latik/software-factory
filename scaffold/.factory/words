@@ -1,1 +1,2 @@
 # Words the factory must not use, one regular expression per line
+[[blank: a regular expression for each name of the product, which no factory file may carry]]

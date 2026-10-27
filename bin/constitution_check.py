@@ -3,7 +3,10 @@ import re
 import subprocess
 import sys
 
+from init import BLANK
+
 VERSION = re.compile(r"\*\*Version(?::\*\*|\*\*:)\s*(\d+(?:\.\d+)*)")
+ADOPTED = (1, 0, 0)
 
 
 def git(*args):
@@ -13,9 +16,16 @@ def git(*args):
 def version_at(commit, path):
     shown = git("show", f"{commit}:{path}")
     if shown.returncode != 0:
-        return None, False
-    found = VERSION.search(shown.stdout.decode("utf-8", "replace"))
-    return (tuple(int(part) for part in found.group(1).split(".")) if found else None), True
+        return None, False, False
+    text = shown.stdout.decode("utf-8", "replace")
+    found = VERSION.search(text)
+    return (tuple(int(part) for part in found.group(1).split(".")) if found else None), True, any(BLANK.search(line) for line in text.splitlines())
+
+
+def level(version):
+    while version and version[-1] == 0:
+        version = version[:-1]
+    return version
 
 
 def spelled(version):
@@ -24,16 +34,23 @@ def spelled(version):
 
 def amendments(path, findings):
     listed = git("log", "--format=%H", "--reverse", "--", path).stdout.decode().split()
+    adopted = False
     for commit in listed:
         short = commit[:7]
-        after, present = version_at(commit, path)
-        before, existed = version_at(commit + "^", path)
+        after, present, open_after = version_at(commit, path)
+        before, existed, open_before = version_at(commit + "^", path)
         if not present:
             findings.append(f"{short} {path}: removed")
         elif after is None:
             findings.append(f"{short} {path}: carries no **Version:** line")
-        elif existed and (before is None or after <= before):
+        elif open_before and not open_after and not adopted:
+            if level(after) != level(ADOPTED):
+                findings.append(f"{short} {path}: adopted at {spelled(after)}, not {spelled(ADOPTED)}")
+        elif existed and not (open_before and open_after) and (before is None or level(after) <= level(before)):
             findings.append(f"{short} {path}: changed without a higher version ({spelled(before)} -> {spelled(after)})")
+        elif not existed and not open_after and level(after) < level(ADOPTED):
+            findings.append(f"{short} {path}: added with no blank at {spelled(after)}, below {spelled(ADOPTED)}")
+        adopted = adopted or (present and not open_after)
     return len(listed)
 
 

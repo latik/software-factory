@@ -13,6 +13,7 @@ import tempfile
 import time
 
 FIXUP = "fixup! "
+AMEND = "amend! "
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
 SYMBOL = re.compile(r"_|[a-z][A-Z]")
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? ")
@@ -47,9 +48,13 @@ def feature_of(subject: str) -> str:
     return subject.split(" | ", 1)[0]
 
 
+def is_fix(subject: str) -> bool:
+    return subject.startswith((FIXUP, AMEND))
+
+
 def strip_fixup(subject: str) -> str:
-    while subject.startswith(FIXUP):
-        subject = subject[len(FIXUP):]
+    while is_fix(subject):
+        subject = subject.partition(" ")[2]
     return subject
 
 
@@ -58,15 +63,13 @@ def latest_release(rev: str) -> str | None:
     return out.decode().strip() if code == 0 else None
 
 
-def release_base(rev: str) -> str:
+def release_base(rev: str) -> str | None:
     tag = latest_release(rev)
-    if tag:
-        return git("rev-parse", tag + "^{commit}")
-    return lines("rev-list", "--max-parents=0", rev)[-1]
+    return git("rev-parse", tag + "^{commit}") if tag else None
 
 
-def release_name(rev: str) -> str:
-    return latest_release(rev) or "the root commit"
+def above(base: str | None, tip: str) -> str:
+    return base + ".." + tip if base else tip
 
 
 def history(rev_range: str) -> list[tuple[str, str]]:
@@ -96,23 +99,25 @@ def check(tip: str) -> int:
         else:
             git("fetch", "-q", "--tags", "origin")
     failures = []
-    base = release_base(tip)
-    release = release_name(tip)
+    release = latest_release(tip)
+    restart = numbering_restart(tip)
+    if restart and is_ancestor(restart[1], tip) and not (release and is_ancestor(restart[1], release_base(tip))):
+        release = restart[0]
     seen: set[str] = set()
     below: set[str] | None = None
-    for sha, subject in history(base + ".." + tip):
-        if subject.startswith(FIXUP) and strip_fixup(subject) not in seen:
+    for sha, subject in history(above(release, tip)):
+        if is_fix(subject) and strip_fixup(subject) not in seen:
             if below is None:
-                below = set(lines("log", "--format=%s", base))
-            where = "is at or below " + release if strip_fixup(subject) in below else "names no commit"
+                below = set(lines("log", "--format=%s", release)) if release else set()
+            where = "is at or below " + release if release and strip_fixup(subject) in below else "names no commit"
             failures.append(short(sha) + ": its target " + where)
         seen.add(subject)
     for tag in lines("tag", "--points-at", tip, "--list", "v[0-9]*"):
         rev_range = tip
-        if run("rev-parse", "-q", "--verify", tip + "^")[0] == 0 and latest_release(tip + "^"):
-            rev_range = release_base(tip + "^") + ".." + tip
+        if run("rev-parse", "-q", "--verify", tip + "^")[0] == 0:
+            rev_range = above(release_base(tip + "^"), tip)
         for sha, subject in history(rev_range):
-            if subject.startswith(FIXUP):
+            if is_fix(subject):
                 failures.append(tag + " holds a pending fix, " + short(sha))
     for failure in failures:
         print(failure, file=sys.stderr)
@@ -166,7 +171,7 @@ def fixup(lint: list[str]) -> int:
     resolved = []
     for sha in owners:
         subject = git("log", "-1", "--format=%s", sha)
-        while subject.startswith(FIXUP):
+        while is_fix(subject):
             target = nearest(sha + "^", strip_fixup(subject))
             if target is None:
                 raise Refused(short(sha) + " names no commit")
@@ -184,12 +189,12 @@ def fixup(lint: list[str]) -> int:
         for sha, _ in resolved:
             if is_ancestor(sha, restart[1]):
                 raise Refused(short(sha) + " is from before the numbering restarted at " + restart[0])
-    base = release_base("HEAD")
-    if is_ancestor(owner, base):
-        above = [sha for sha, s in history(base + "..HEAD") if not s.startswith(FIXUP) and feature_of(s) == features[0]]
-        if not above:
-            raise Refused(short(owner) + " is at or below " + release_name("HEAD") + " and " + features[0] + " has no commit above it")
-        owner = above[0]
+    release = latest_release("HEAD")
+    if release and is_ancestor(owner, release):
+        later = [sha for sha, s in history(release + "..HEAD") if not is_fix(s) and feature_of(s) == features[0]]
+        if not later:
+            raise Refused(short(owner) + " is at or below " + release + " and " + features[0] + " has no commit above it")
+        owner = later[0]
     Fold(branch, lint).refuse_merges()
     if subprocess.run(["git", "commit", "-q", "--fixup=" + owner]).returncode != 0:
         return 1
@@ -213,13 +218,18 @@ class Fold:
         self.lint = lint
         self.old = git("rev-parse", "--verify", "refs/heads/" + branch)
         self.base = release_base(self.old)
-        self.release = release_name(self.old)
-        self.base_tree = git("rev-parse", self.base + "^{tree}")
+        self.release = latest_release(self.old)
+        restart = numbering_restart()
+        if restart and is_ancestor(restart[1], self.old) and not (self.base and is_ancestor(restart[1], self.base)):
+            self.release, self.base = restart
+        self.empty_tree = git("hash-object", "-t", "tree", "-w", "--stdin", stdin=b"")
+        self.base_tree = git("rev-parse", self.base + "^{tree}") if self.base else self.empty_tree
         self.goal = git("rev-parse", self.old + "^{tree}")
-        log = [line.split("\t", 2) for line in lines("log", "--reverse", "--topo-order", "--format=%H%x09%T%x09%s", self.base + ".." + self.old)]
-        self.order = [sha for sha, _, _ in log]
-        self.trees = [tree for _, tree, _ in log]
-        self.subjects = {sha: subject for sha, _, subject in log}
+        log = [line.split("\t", 3) for line in lines("log", "--reverse", "--topo-order", "--format=%H%x09%T%x09%P%x09%s", above(self.base, self.old))]
+        self.order = [sha for sha, _, _, _ in log]
+        self.trees = [tree for _, tree, _, _ in log]
+        self.roots = {sha for sha, _, parents, _ in log if not parents}
+        self.subjects = {sha: subject for sha, _, _, subject in log}
         self.folded: dict[str, list[str]] = {}
         self.introduced: dict[str, set[str]] = {}
         self.parsed: set[str] = set()
@@ -232,7 +242,8 @@ class Fold:
         return self.carriers[tree]
 
     def apply(self, commit: str, onto: str) -> str | None:
-        code, out = run("merge-tree", "--write-tree", "--no-messages", "--merge-base=" + commit + "^", self.carrier(onto), commit)
+        parent = self.carrier(self.empty_tree) if commit in self.roots else commit + "^"
+        code, out = run("merge-tree", "--write-tree", "--no-messages", "--merge-base=" + parent, self.carrier(onto), commit)
         if code == 1:
             return None
         if code != 0:
@@ -276,6 +287,8 @@ class Fold:
 
     def parses(self, fix: str, order: list[str], trees: list[str], lo: int, hi: int) -> str | None:
         paths = lines("diff-tree", "--no-commit-id", "--name-only", "-r", fix)
+        if not paths:
+            return None
         named: dict[str, str] = {}
         where: dict[str, str] = {}
         before: dict[str, str] = {}
@@ -326,6 +339,16 @@ class Fold:
                 return "uses " + hit[0] + ", which " + short(self.order[i]) + " introduces"
         return None
 
+    def message(self, sha: str) -> bytes:
+        raw = run("cat-file", "commit", sha)[1]
+        return raw.split(b"\n\n", 1)[1] if b"\n\n" in raw else b""
+
+    def amended(self, fix: str) -> bytes | None:
+        if not self.subjects[fix].startswith(AMEND):
+            return None
+        parts = self.message(fix).split(b"\n\n", 1)
+        return parts[1] if len(parts) > 1 and parts[1].strip() else b""
+
     def attempt(self, fix: str, target: str | None = None) -> str | None:
         subject = strip_fixup(self.subjects[fix])
         p = self.order.index(fix)
@@ -334,7 +357,9 @@ class Fold:
         else:
             q = max((i for i in range(p) if self.subjects[self.order[i]] == subject), default=-1)
         if q < 0:
-            return "its target is at or below " + self.release + " or names no commit"
+            return ("its target is at or below " + self.release + " or names no commit") if self.release else "its target names no commit"
+        if self.amended(fix) == b"":
+            return "gives its target no message"
         order = self.order[:p] + self.order[p + 1:]
         trees = self.trees[:p] + self.trees[p + 1:]
         folded = {k: list(v) for k, v in self.folded.items()}
@@ -351,17 +376,18 @@ class Fold:
     def rebuild(self) -> str:
         parent = self.order[self.first - 1] if self.first else self.base
         for sha, tree in zip(self.order[self.first:], self.trees[self.first:]):
-            raw = run("cat-file", "commit", sha)[1]
-            message = raw.split(b"\n\n", 1)[1] if b"\n\n" in raw else b""
+            message = self.message(sha)
+            for fix in self.folded.get(sha, []):
+                message = self.amended(fix) or message
             an, ae, ad, cn, ce, cd = git("log", "-1", "--date=raw", "--format=%an%x1f%ae%x1f%ad%x1f%cn%x1f%ce%x1f%cd", sha).split("\x1f")
             env = dict(os.environ, GIT_AUTHOR_NAME=an, GIT_AUTHOR_EMAIL=ae, GIT_AUTHOR_DATE=ad,
                        GIT_COMMITTER_NAME=cn, GIT_COMMITTER_EMAIL=ce, GIT_COMMITTER_DATE=cd)
-            parent = git("commit-tree", tree, "-p", parent, stdin=message, env=env)
+            parent = git("commit-tree", tree, *(["-p", parent] if parent else []), stdin=message, env=env)
         return parent
 
     def refuse_merges(self) -> None:
-        if lines("rev-list", "--min-parents=2", self.base + ".." + self.old):
-            raise Refused(self.base[:9] + ".." + self.branch + " holds a merge")
+        if lines("rev-list", "--min-parents=2", above(self.base, self.old)):
+            raise Refused(above(self.base and self.base[:9], self.branch) + " holds a merge")
 
     def move(self, message: str) -> str:
         tip = self.rebuild()
@@ -382,7 +408,7 @@ class Fold:
         self.refuse_merges()
         moved, stayed = [], []
         for sha, subject in list(self.subjects.items()):
-            if not subject.startswith(FIXUP):
+            if not is_fix(subject):
                 continue
             reason = self.attempt(sha)
             if reason is None:
@@ -395,7 +421,7 @@ class Fold:
             backup = "backup/" + self.branch + "-before-fold-" + time.strftime("%Y%m%d-%H%M%S")
             git("tag", backup, self.old)
             try:
-                tip = self.move("fold: " + str(len(moved)) + " fixes above " + self.release)
+                tip = self.move("fold: " + str(len(moved)) + " fixes" + (" above " + self.release if self.release else ""))
             except Refused:
                 git("tag", "-d", backup)
                 raise
@@ -410,17 +436,18 @@ class Fold:
         return 0
 
 
-def numbering_restart() -> tuple[str, str] | None:
-    code, out = run("show", "HEAD:.factory/history-restart")
-    tag = out.decode().strip() if code == 0 else ""
+def numbering_restart(rev: str = "HEAD") -> tuple[str, str] | None:
+    code, out = run("show", rev + ":.factory/history-restart")
+    declared = [line.strip() for line in out.decode().splitlines()] if code == 0 else []
+    tag = next((line for line in declared if line and not line.startswith("#")), "")
     if not tag:
         return None
     code, out = run("rev-parse", "-q", "--verify", "--end-of-options", tag + "^{commit}")
     if code == 0:
         return tag, out.decode().strip()
-    release = latest_release("HEAD")
-    added = git("log", "-1", "--diff-filter=A", "--format=%H", "HEAD", "--", ".factory/history-restart")
-    if release and added and is_ancestor(added, release_base("HEAD")):
+    release = latest_release(rev)
+    added = git("log", "-1", "--diff-filter=A", "--format=%H", rev, "--", ".factory/history-restart")
+    if release and added and is_ancestor(added, release_base(rev)):
         raise Refused(".factory/history-restart names " + tag + ", which " + release + " carries but no tag is")
     return None
 
@@ -428,7 +455,12 @@ def numbering_restart() -> tuple[str, str] | None:
 def project_lint() -> list[str]:
     code, out = run("rev-parse", "--show-toplevel")
     path = os.path.join(out.decode().strip(), ".factory/history-lint")
-    return [path] if code == 0 and os.access(path, os.X_OK) else []
+    if code != 0 or not os.access(path, os.X_OK):
+        return []
+    with open(path, "rb") as lint:
+        if b"[[blank:" in lint.read():
+            raise Refused(".factory/history-lint still holds a blank; fill it with how each kind of file the project parses is checked")
+    return [path]
 
 
 def main() -> int:
@@ -438,6 +470,7 @@ def main() -> int:
     commands.add_parser("fixup")
     commands.add_parser("fold").add_argument("branch", nargs="?")
     args = parser.parse_args()
+    lint: list[str] = []
     try:
         if args.command == "check":
             return check(args.tip)
@@ -457,7 +490,7 @@ def main() -> int:
         if getattr(refusal, "changed", False):
             print(args.command + ": " + str(refusal), file=sys.stderr)
         else:
-            advice = ", so commit it under its own subject" if args.command == "fixup" and isinstance(refusal, Refused) else ""
+            advice = ", so commit it under its own subject" if args.command == "fixup" and lint and isinstance(refusal, Refused) else ""
             print(args.command + ": " + str(refusal) + "; nothing changed" + advice, file=sys.stderr)
         return 1
 

@@ -98,14 +98,7 @@ Given that feature description, do this:
    - Resolve the active `spec-template` through the Spec Kit preset/template resolution stack (equivalent to `specify preset resolve spec-template`)
    - Copy the resolved `spec-template` file to `SPECIFY_FEATURE_DIRECTORY/spec.md` as the starting point
    - Set `SPEC_FILE` to `SPECIFY_FEATURE_DIRECTORY/spec.md`
-   - Persist the resolved path to `.specify/feature.json`:
-     ```json
-     {
-       "feature_directory": "<resolved feature dir>"
-     }
-     ```
-     Write the actual resolved directory path value (for example, `specs/003-user-auth`), not the literal string `SPECIFY_FEATURE_DIRECTORY`.
-     This allows downstream commands (`/speckit-plan`, `/speckit-tasks`, etc.) to locate the feature directory without relying on git branch name conventions.
+   - Write no `.specify/feature.json`: it would be one pointer for every session in the checkout. Downstream commands (`/speckit-plan`, `/speckit-tasks`, etc.) run their scripts with the resolved path (for example, `specs/003-user-auth`) as `SPECIFY_FEATURE_DIRECTORY`.
 
    **IMPORTANT**:
    - You must only create one feature per `/speckit-specify` invocation
@@ -273,7 +266,7 @@ Check if `.specify/extensions.yml` exists in the project root.
 ## Completion Report
 
 Report completion to the user with:
-- `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
+- `SPECIFY_FEATURE_DIRECTORY` — the feature directory path, which the next commands are run with
 - `SPEC_FILE` — the spec file path
 - Checklist results summary
 - Readiness for the next phase (`/speckit-clarify` or `/speckit-plan`)

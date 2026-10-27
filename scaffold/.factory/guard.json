@@ -2,5 +2,21 @@
   "code": ["[[blank: globs of the files that hold code]]"],
   "exempt": "",
   "tests": ["[[blank: suffixes of the files that hold tests]]"],
-  "rules": []
+  "rules": [
+    {
+      "kind": "protected",
+      "path": ".specify/memory/constitution.md",
+      "message": "The constitution is amended with a decision recorded in this repository and its version raised in the same commit (its preamble); the owner edits it by hand."
+    },
+    {
+      "kind": "protected",
+      "path": ".factory/guard.json",
+      "message": "The guard's declarations are what keep the constitution protected; the owner changes them by hand."
+    },
+    {
+      "kind": "protected",
+      "path": ".claude/settings.json",
+      "message": "These settings register the guard in this repository; the owner changes them by hand."
+    }
+  ]
 }
