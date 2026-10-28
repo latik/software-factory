@@ -50,6 +50,50 @@ bound on retries?
 TODOs, files in the repository root. These are real but cheap: the gates catch
 them, so mention them only when a gate cannot.
 
+**8 · Design.** For every responsibility the change adds or moves: which
+element holds it, and should it? The elements are whatever units the code is
+built from — modules, files, functions, scripts, skills — so a stack with no
+classes is read the same way. A responsibility the diff only moves is read at
+its new place, and the old place is checked for what was left behind; a diff
+with no code gets one line. Each criteria set below asks one question per
+principle; a later set is another list here.
+
+*GRASP*
+
+- Information Expert — does the element hold the information the responsibility needs?
+- Creator — is a thing made by the element that contains, records or closely uses it?
+- Controller — does one element receive a system event and hand it on, rather than the edge doing the work?
+- Low Coupling — does the change add a dependency an existing path would carry?
+- High Cohesion — do each element's duties still belong together?
+- Polymorphism — is a variation by kind handled by branching where one seam over the variants would hold it?
+- Pure Fabrication — is a responsibility that fits no domain element given an element of its own rather than forced into one?
+- Indirection — does an intermediary keep two elements from knowing each other where they would otherwise both change?
+- Protected Variations — is a point the code already varies at shielded so its callers do not change with it?
+
+*SOLID*
+
+- Single responsibility — does each element the change touches still have one reason to change?
+- Open–closed — does a new variant of an existing variation land as an addition, or as an edit to every place that branches on it?
+- Liskov substitution — can every implementation stand where its callers expect the abstraction, without their checking which one it is?
+- Interface segregation — does a caller depend on operations it never uses, so that a change to them reaches it?
+- Dependency inversion — does a stable policy depend on a detail that changes more often than it does?
+
+A finding names the responsibility, the element that holds it (file:line), the
+element that should, and the change that costs more because of it: the places
+that change touches now and after the move. Without that change it is not
+raised, as a correctness finding without its failure scenario is not. One
+misplacement several principles name is one finding citing every principle
+that names it. A finding that also carries a failure scenario is pass 4's: a
+bug, not a choice of shape.
+
+Polymorphism, Pure Fabrication, Indirection, Protected Variations, open–closed
+and dependency inversion ask for a new element — a seam over variants, an
+intermediary, an element that exists only to hold a responsibility — only for
+a variation the code already has in two or more places or a spec names; one
+only imagined raises nothing. A layer the constitution names, and, where
+`.factory/review.md` has a § What simplification keeps, what it lists, is
+given, never a coupling to remove.
+
 ## Severity
 
 **Important** — the change is wrong, unsafe, or violates the constitution: data

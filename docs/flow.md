@@ -90,8 +90,8 @@ never in a project, which runs an installed release it does not edit.
 2. The worktree runs its own stack, as the project's stack profile says; its
    gates run there.
 3. After converge finds nothing unbuilt, `/factory:full-review` runs on the worktree's
-   diff against the base. Confirmed findings are fixed in the same change; the
-   ones left are reported.
+   diff against the base. Confirmed findings are fixed in the same change, a
+   design finding only when the owner asks; the ones left are reported.
 4. The spec's commit is already on the base, so implement commits on top of it
    as `git commit --fixup=<spec commit>`; folding inside the worktree would
    rewrite the base and the landing could not fast-forward.
