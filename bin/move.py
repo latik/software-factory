@@ -5,7 +5,8 @@ import re
 import shutil
 import sys
 
-from init import BLANK, FACTORY, RELEASE, SCAFFOLD, SETTINGS, git, release, links_into_factory, scaffold_paths, through_link
+from init import (BLANK, CI, FACTORY, RELEASE, SCAFFOLD, SETTINGS, git, release, links_into_factory, own_ci, runs_gates,
+                  scaffold_paths, through_link)
 
 CARRIED = "tools/factory"
 CONSTITUTION = ".specify/memory/constitution.md"
@@ -146,8 +147,11 @@ def main():
     for rel in scaffold_paths(os.path.join(root, CARRIED)):
         old[rel] = read(os.path.join(old_scaffold, rel))
     wrote, listed = [], []
+    own = own_ci(root) if not os.path.lexists(os.path.join(root, CI)) else []
     for rel in scaffold_paths():
         target = os.path.join(root, rel)
+        if rel == CI and own:
+            continue
         new = read(os.path.join(SCAFFOLD, rel))
         if rel == SETTINGS and os.path.isfile(target):
             text = declare(read(target))
@@ -179,6 +183,8 @@ def main():
     print(f"removed {CARRIED} and the links to it")
     for rel in listed:
         print(f"owner {rel}: still the old way; change it by hand")
+    if own and not any(runs_gates(root, rel) for rel in own):
+        print(f"owner {', '.join(own)}: no CI definition runs .factory/check; make one run it")
     if linked:
         print(f"main checkout: once the move has landed there, git submodule deinit -f {CARRIED}, then remove "
               f".git/modules/{CARRIED} and {CARRIED}")

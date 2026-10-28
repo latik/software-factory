@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 
 from init import BLANK, FACTORY
@@ -41,6 +42,24 @@ def load():
         return {}
     with open(DECLARATIONS, encoding="utf-8") as handle:
         return json.load(handle)
+
+
+def base(declarations):
+    since = declarations.get("since")
+    if not since:
+        return subprocess.run(["git", "hash-object", "-t", "tree", os.devnull], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    blank = BLANK.search(str(since))
+    if blank:
+        sys.stderr.write(f"comments-check: {DECLARATIONS}: blank: {blank.group(1)}; "
+                         f"python3 {os.path.join(FACTORY, 'bin/factory_check.py')} names every blank\n")
+        sys.exit(1)
+    found = subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{since}^{{commit}}"],
+                           capture_output=True, text=True)
+    if found.returncode != 0:
+        sys.stderr.write(f"comments-check: {DECLARATIONS} judges comments since {since}, which is no tag in this clone\n")
+        sys.exit(1)
+    return found.stdout.strip()
 
 
 def extensions(listed):
@@ -191,6 +210,9 @@ class Gate:
 
 
 def main():
+    if sys.argv[1:] == ["--base"]:
+        print(base(load()))
+        return
     source = sys.argv[1] if len(sys.argv) > 1 else None
     try:
         if source is None:

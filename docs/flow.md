@@ -124,6 +124,10 @@ A new project starts from a release cloned into the store
 as `tools/factory` runs `python3 <store>/vX.Y.Z/bin/move.py` of a release that
 has the move, in a terminal rather than through a session, whose guard would
 put the protected settings back; it commits the move as taking that release.
+A project whose CI runs on a service of its own keeps that definition, which
+runs `.factory/check`, in place of `.github/workflows/gates.yml`; a project
+whose tree is older than the comment gate names a tag of its own as `since` in
+`.factory/comments.json`, and the lines before it are debt in its backlog.
 
 ## The checkout is shared
 

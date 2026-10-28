@@ -27,6 +27,9 @@ lines a change adds, in the files `.factory/comments.json` declares: `judged`
 for comments that start with `//` or `/*`, `hash` for those that start with
 `#`, outside a heredoc whose word follows `<<` and a triple-quoted string;
 rule 3 is judged by its source, not by its wording. Rule 5 stays with review.
+The gate command reads every tracked line, or, in a project whose tree is older
+than the gate, the lines added since the tag `.factory/comments.json` names as
+`since`.
 
 ```
 // bad — prose, and in the wrong language

@@ -6,7 +6,7 @@ import re
 import subprocess
 import sys
 
-from init import BLANK, FACTORY, SETTINGS, blanks, links_into_factory, missing, own_checkout, release
+from init import BLANK, CI, FACTORY, SETTINGS, blanks, links_into_factory, missing, own_checkout, own_ci, release
 
 CARRIED = "tools/factory"
 INIT = f"python3 {os.path.join(FACTORY, 'bin/init.py')}"
@@ -121,7 +121,8 @@ def declared(findings):
 
 def scaffold(findings):
     for rel in missing("."):
-        findings.append(f"{rel}: missing; {INIT} writes it")
+        own = ", ".join(own_ci(".")) if rel == CI else ""
+        findings.append(f"{rel}: missing; {INIT} writes it" + (f", or {own} runs .factory/check" if own else ""))
     for where, question in blanks("."):
         findings.append(f"{where}: blank: {question}")
 

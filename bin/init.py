@@ -13,6 +13,7 @@ WORKTREES = ".claude/worktrees/"
 STACK_PROFILE = re.compile(r"^## Stack profile\s*$", re.MULTILINE)
 RELEASE = "[[release]]"
 SETTINGS = ".claude/settings.json"
+CI = ".github/workflows/gates.yml"
 
 
 def scaffold_paths(factory=FACTORY):
@@ -100,8 +101,30 @@ def blanks(root, factory=FACTORY):
     return found
 
 
+def own_ci(root):
+    found = [".gitlab-ci.yml"] if os.path.isfile(os.path.join(root, ".gitlab-ci.yml")) else []
+    workflows = os.path.dirname(CI)
+    if os.path.isdir(os.path.join(root, workflows)):
+        for name in sorted(os.listdir(os.path.join(root, workflows))):
+            rel = f"{workflows}/{name}"
+            if name.endswith((".yml", ".yaml")) and rel != CI and os.path.isfile(os.path.join(root, rel)):
+                found.append(rel)
+    return found
+
+
+def runs_gates(root, rel):
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as handle:
+            lines = handle.read().splitlines()
+    except OSError:
+        return False
+    return any(".factory/check" in re.split(r"(?:^|\s)#", line, maxsplit=1)[0] for line in lines)
+
+
 def missing(root, factory=FACTORY):
-    return [rel for rel in scaffold_paths(factory) if not os.path.lexists(os.path.join(root, rel))]
+    gated = any(runs_gates(root, rel) for rel in own_ci(root))
+    return [rel for rel in scaffold_paths(factory)
+            if not os.path.lexists(os.path.join(root, rel)) and not (rel == CI and gated)]
 
 
 def fail(lines, rel, reason):
