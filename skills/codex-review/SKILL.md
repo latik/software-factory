@@ -1,6 +1,6 @@
 ---
 name: codex-review
-description: 'Review a worktree diff with the OpenAI Codex CLI (`codex review`), a reviewer outside the Claude model family, confined to the repository. Runs inside /full-review, step 3 of the Implementation Flow; its findings join the union the one verifier confirms. Trigger: /codex-review'
+description: 'Review a worktree diff with the OpenAI Codex CLI (`codex review`), a reviewer outside the Claude model family, confined to the repository. Runs inside /factory:full-review, step 3 of the Implementation Flow; its findings join the union the one verifier confirms. Trigger: /factory:codex-review'
 ---
 
 # Codex review
@@ -19,7 +19,7 @@ The git common dir is the main checkout's `.git`, outside a worktree's root; the
 
 ## 2. Run
 
-`<base>` is the base branch `.factory/review.md` names. Check it first, as `/ocr-review` step 1 does: a base rewritten in place makes a branch cut before the rewrite review the whole history with `--base <base>`. If `git merge-base <base> HEAD` is not the commit the branch was cut from, rebase the branch onto the new `<base>` before reviewing.
+`<base>` is the base branch `.factory/review.md` names. Check it first, as `/factory:ocr-review` step 1 does: a base rewritten in place makes a branch cut before the rewrite review the whole history with `--base <base>`. If `git merge-base <base> HEAD` is not the commit the branch was cut from, rebase the branch onto the new `<base>` before reviewing.
 
 In the background, output to the scratchpad:
 
@@ -37,4 +37,4 @@ Report its time (`time` around the call) and finding count beside the other revi
 
 ## 4. Hand over
 
-Each finding joins the union of `/full-review` step 5 tagged `codex`, with its priority as severity (P1 high, P2 medium, P3 low). Codex's own repro claims are not evidence: the verifier reproduces them like any other finding.
+Each finding joins the union of `/factory:full-review` step 5 tagged `codex`, with its priority as severity (P1 high, P2 medium, P3 low). Codex's own repro claims are not evidence: the verifier reproduces them like any other finding.

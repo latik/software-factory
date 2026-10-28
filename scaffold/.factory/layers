@@ -1,12 +1,9 @@
 # <layer> <glob>, first match wins; layers: factory, stack, product
-factory tools/factory
-factory .claude/skills/*
-factory .gitmodules
-
 product CLAUDE.md
 product README.md
 product .gitignore
 product .claude/settings.json
+product .claude/skills/*
 product .factory/*
 product .specify/*
 product specs/*

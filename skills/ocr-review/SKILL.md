@@ -1,6 +1,6 @@
 ---
 name: ocr-review
-description: 'Review a worktree diff with alibaba/open-code-review in delegation mode — OCR picks the files and resolves `.opencodereview/rule.json`, parallel subagents review every file, one verifier confirms. Runs inside /full-review, step 3 of the Implementation Flow. Trigger: /ocr-review'
+description: 'Review a worktree diff with alibaba/open-code-review in delegation mode — OCR picks the files and resolves `.opencodereview/rule.json`, parallel subagents review every file, one verifier confirms. Runs inside /factory:full-review, step 3 of the Implementation Flow. Trigger: /factory:ocr-review'
 ---
 
 # OCR delegate review
@@ -33,7 +33,7 @@ One `general-purpose` subagent per batch, all launched in one message, in the ba
 
 ## 4. Verify
 
-Under `/full-review` the batches' findings join its union (its step 5). Run alone: when every batch is back, merge their findings, drop duplicates, and give them to one `general-purpose` subagent to verify adversarially against the worktree: CONFIRMED with a reachable scenario, REFUTED with the file:line that prevents it, or PLAUSIBLE with what would settle it; a behaviour the spec or research explicitly accepts is REFUTED.
+Under `/factory:full-review` the batches' findings join its union (its step 5). Run alone: when every batch is back, merge their findings, drop duplicates, and give them to one `general-purpose` subagent to verify adversarially against the worktree: CONFIRMED with a reachable scenario, REFUTED with the file:line that prevents it, or PLAUSIBLE with what would settle it; a behaviour the spec or research explicitly accepts is REFUTED.
 
 ## 5. Act
 

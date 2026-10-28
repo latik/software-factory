@@ -57,7 +57,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
-The text the user typed after `/speckit-specify` in the triggering message **is** the feature description. Assume you always have it available in this conversation even if `$ARGUMENTS` appears literally below. Do not ask the user to repeat it unless they provided an empty command.
+The text the user typed after `/factory:speckit-specify` in the triggering message **is** the feature description. Assume you always have it available in this conversation even if `$ARGUMENTS` appears literally below. Do not ask the user to repeat it unless they provided an empty command.
 
 Given that feature description, do this:
 
@@ -98,10 +98,10 @@ Given that feature description, do this:
    - Resolve the active `spec-template` through the Spec Kit preset/template resolution stack (equivalent to `specify preset resolve spec-template`)
    - Copy the resolved `spec-template` file to `SPECIFY_FEATURE_DIRECTORY/spec.md` as the starting point
    - Set `SPEC_FILE` to `SPECIFY_FEATURE_DIRECTORY/spec.md`
-   - Write no `.specify/feature.json`: it would be one pointer for every session in the checkout. Downstream commands (`/speckit-plan`, `/speckit-tasks`, etc.) run their scripts with the resolved path (for example, `specs/003-user-auth`) as `SPECIFY_FEATURE_DIRECTORY`.
+   - Write no `.specify/feature.json`: it would be one pointer for every session in the checkout. Downstream commands (`/factory:speckit-plan`, `/factory:speckit-tasks`, etc.) run their scripts with the resolved path (for example, `specs/003-user-auth`) as `SPECIFY_FEATURE_DIRECTORY`.
 
    **IMPORTANT**:
-   - You must only create one feature per `/speckit-specify` invocation
+   - You must only create one feature per `/factory:speckit-specify` invocation
    - The spec directory name and the git branch name are independent — they may be the same but that is the user's choice
    - The spec directory and file are always created by this command, never by the hook
 
@@ -174,7 +174,7 @@ Given that feature description, do this:
 
       ## Notes
 
-      - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
+      - Items marked incomplete require spec updates before `/factory:speckit-clarify` or `/factory:speckit-plan`
       ```
 
    b. **Run Validation Check**: Review the spec against each checklist item:
@@ -269,7 +269,7 @@ Report completion to the user with:
 - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path, which the next commands are run with
 - `SPEC_FILE` — the spec file path
 - Checklist results summary
-- Readiness for the next phase (`/speckit-clarify` or `/speckit-plan`)
+- Readiness for the next phase (`/factory:speckit-clarify` or `/factory:speckit-plan`)
 
 **NOTE:** Branch creation is handled by the `before_specify` hook (git extension). Spec directory and file creation are always handled by this core command.
 

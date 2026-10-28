@@ -15,7 +15,7 @@
     {
       "kind": "protected",
       "path": ".claude/settings.json",
-      "message": "These settings register the guard in this repository; the owner changes them by hand."
+      "message": "These settings are where a session would register hooks or plugins beside the working tree it loads with --plugin-dir; the owner changes them by hand."
     }
   ]
 }

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "${1:-}" in
+    path)
+        cd "$(dirname "$0")/.."
+        pwd
+        ;;
+    install)
+        echo "release: the factory runs its own working tree; a session starts with claude --plugin-dir ."
+        ;;
+    *)
+        echo "usage: .factory/release path|install" >&2
+        exit 2
+        ;;
+esac

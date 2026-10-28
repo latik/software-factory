@@ -2,6 +2,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-tools/factory/bin/gates.sh
+release=$(.factory/release path)
+"$release/bin/gates.sh"
 # [[blank: the stack's gates, one command per line, with the steps that install their tools in .github/workflows/gates.yml; before the first code, echo "check: the stack has no gates yet"]]
 echo "check: every gate CI runs passed"

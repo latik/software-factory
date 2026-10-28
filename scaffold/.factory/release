@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+read -r url ref < <(python3 -I -c 'import json
+source = json.load(open(".claude/settings.json"))["extraKnownMarketplaces"]["factory"]["source"]
+print(source["url"], source["ref"])')
+store=${FACTORY_RELEASES:-${XDG_DATA_HOME:-$HOME/.local/share}/factory}
+release=$store/$ref
+
+case "${1:-}" in
+    path)
+        [ -f "$release/.claude-plugin/plugin.json" ] || {
+            echo "release: the factory $ref is not installed in $store; .factory/release install installs it" >&2
+            exit 1
+        }
+        echo "$release"
+        ;;
+    install)
+        if [ ! -f "$release/.claude-plugin/plugin.json" ]; then
+            mkdir -p "$store"
+            rm -rf "$release.partial"
+            git -c advice.detachedHead=false clone -q --depth 1 --branch "$ref" -- "$url" "$release.partial" || {
+                rm -rf "$release.partial"
+                echo "release: the factory $ref cannot be cloned from $url" >&2
+                exit 1
+            }
+            rm -rf "$release"
+            mv "$release.partial" "$release"
+        fi
+        if command -v claude >/dev/null; then
+            before=$(mktemp)
+            trap 'rm -f "$before"' EXIT
+            cp .claude/settings.json "$before"
+            claude plugin marketplace add "$url#$ref" --scope project >/dev/null
+            claude plugin install factory@factory --scope project >/dev/null
+            claude plugin update factory@factory --scope project >/dev/null
+            python3 -I -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' \
+                "$before" .claude/settings.json && cp "$before" .claude/settings.json
+        fi
+        echo "release: the factory $ref is installed in $release"
+        ;;
+    *)
+        echo "usage: .factory/release path|install" >&2
+        exit 2
+        ;;
+esac

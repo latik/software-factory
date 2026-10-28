@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 import fnmatch
+import json
 import os
 import re
 import subprocess
 import sys
 
-from init import BLANK, blanks, missing
+from init import BLANK, FACTORY, SETTINGS, blanks, links_into_factory, missing, own_checkout, release
 
-PLACE = "tools/factory"
+CARRIED = "tools/factory"
+INIT = f"python3 {os.path.join(FACTORY, 'bin/init.py')}"
 WORDS = ".factory/words"
 LAYERS = ".factory/layers"
 OVERRIDES = ".factory/overrides"
 LAYER_NAMES = ("factory", "stack", "product")
+MOVE = f"python3 {os.path.join(FACTORY, 'bin/move.py')} moves it"
 
 
 def declared_lines(path):
@@ -32,12 +35,18 @@ def tracked():
     return entries
 
 
-def factory_files():
-    output = subprocess.run(["git", "ls-files", "-z", "--recurse-submodules", "--", PLACE],
-                            capture_output=True, check=True).stdout
-    for path in sorted(record.decode("utf-8", "surrogateescape") for record in output.split(b"\0") if record):
+def factory_files(factory=FACTORY):
+    if own_checkout(factory):
+        output = subprocess.run(["git", "-C", factory, "ls-files", "-z"], capture_output=True, check=True).stdout
+        listed = [record.decode("utf-8", "surrogateescape") for record in output.split(b"\0") if record]
+    else:
+        listed = [os.path.relpath(os.path.join(directory, name), factory)
+                  for directory, _, names in os.walk(factory) for name in names
+                  if "__pycache__" not in directory.split(os.sep)]
+    for rel in sorted(listed):
+        path = os.path.join(factory, rel)
         if os.path.isfile(path) and not os.path.islink(path):
-            yield path
+            yield rel, path
 
 
 def words(findings):
@@ -45,13 +54,13 @@ def words(findings):
     if not expressions:
         findings.append(f"{WORDS}: no expression, so the word check would pass on nothing")
     checked = 0
-    for path in factory_files():
+    for rel, path in factory_files():
         checked += 1
         with open(path, encoding="utf-8", errors="replace") as handle:
             for number, line in enumerate(handle, 1):
                 for source, expression in expressions:
                     if expression.search(line):
-                        findings.append(f"{path}:{number}: names the product ({source})")
+                        findings.append(f"factory {rel}:{number}: names the product ({source})")
     return checked
 
 
@@ -74,7 +83,7 @@ def layers(files, findings):
 
 
 def copies(findings, notes):
-    skills = os.path.join(PLACE, "skills")
+    skills = os.path.join(FACTORY, "skills")
     factory_skills = set(os.listdir(skills)) if os.path.isdir(skills) else set()
     overrides = set(line.strip() for line in declared_lines(OVERRIDES))
     local = os.path.join(".claude", "skills")
@@ -85,29 +94,35 @@ def copies(findings, notes):
             continue
         if name not in factory_skills:
             continue
-        if os.path.islink(entry) and os.path.realpath(entry) == os.path.realpath(os.path.join(skills, name)):
-            continue
-        if name in overrides:
-            notes.append(f"override: {name}")
+        if os.path.islink(entry) and links_into_factory(entry):
+            findings.append(f"{entry}: links a carried factory skill; {MOVE}")
+        elif name in overrides:
+            notes.append(f"own skill: {name}, beside /factory:{name}")
         else:
             findings.append(f"{entry}: copies a factory skill")
 
 
-def pin(files, findings):
-    if not os.path.exists(".gitmodules"):
+def carried(files, findings):
+    if CARRIED in files or any(path.startswith(CARRIED + "/") for path in files):
+        findings.append(f"{CARRIED}: the factory is carried, not installed; {MOVE}")
+
+
+def declared(findings):
+    try:
+        with open(SETTINGS, encoding="utf-8") as handle:
+            ref = json.load(handle)["extraKnownMarketplaces"]["factory"]["source"]["ref"]
+    except (OSError, ValueError, KeyError, TypeError):
+        findings.append(f"{SETTINGS}: declares no release of the factory; {INIT} writes the declaration")
         return
-    with open(".gitmodules", encoding="utf-8") as handle:
-        declared = re.search(r"^\s*path\s*=\s*" + re.escape(PLACE) + r"\s*$", handle.read(), re.MULTILINE)
-    if declared and files.get(PLACE) != "160000":
-        findings.append(f"{PLACE}: tracked files, not a pinned factory")
+    if ref != release():
+        findings.append(f"{SETTINGS}: declares the factory {ref}, the gates run {release()}; "
+                        ".factory/release install installs the declared one")
 
 
 def scaffold(findings):
-    if not os.path.isdir(os.path.join(PLACE, "scaffold")):
-        return
-    for rel in missing(".", PLACE):
-        findings.append(f"{rel}: missing; python3 {PLACE}/bin/init.py writes it")
-    for where, question in blanks(".", PLACE):
+    for rel in missing("."):
+        findings.append(f"{rel}: missing; {INIT} writes it")
+    for where, question in blanks("."):
         findings.append(f"{where}: blank: {question}")
 
 
@@ -118,7 +133,8 @@ def main():
     checked = words(findings)
     layered = layers(files, findings)
     copies(findings, notes)
-    pin(files, findings)
+    carried(files, findings)
+    declared(findings)
     scaffold(findings)
 
     for note in notes:

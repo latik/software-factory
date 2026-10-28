@@ -1,8 +1,9 @@
 # Factory Constitution
 
 Binding principles for every specification, plan and implementation in a
-repository that installs the factory. `/speckit.specify`, `/speckit.plan` and
-`/speckit.analyze` are expected to check their output against this file and
+repository that installs the factory. `/factory:speckit-specify`,
+`/factory:speckit-plan` and `/factory:speckit-analyze` are expected to check
+their output against this file and
 against the project's own constitution; a conflict blocks the work until the
 constitution is amended.
 
@@ -13,16 +14,17 @@ The numbers are those of the single constitution this part was split from, so a
 principle keeps its number wherever it is cited. The project's own part holds
 the numbers missing here.
 
-**Version:** 1.1.0 · **Ratified:** 2026-10-24 · **Last amended:** 2026-10-26 (D-1960)
+**Version:** 1.2.0 · **Ratified:** 2026-10-24 · **Last amended:** 2026-10-27 (D-32)
 
 ---
 
 ## I. Specification precedes code
 
 No production code exists without a specification in `specs/`. A project runs
-`/speckit.constitution` when it is set up and again only to amend its
-constitution; every feature runs `/speckit.specify` → `/speckit.clarify` →
-`/speckit.plan` → `/speckit.tasks` → `/speckit.implement`, in the order
+`/factory:speckit-constitution` when it is set up and again only to amend its
+constitution; every feature runs `/factory:speckit-specify` →
+`/factory:speckit-clarify` → `/factory:speckit-plan` → `/factory:speckit-tasks` →
+`/factory:speckit-implement`, in the order
 `flow.md` § The cycle gives. Hand-written code is
 permitted and expected in early weeks, but it implements a spec that already
 exists — it does not precede one.

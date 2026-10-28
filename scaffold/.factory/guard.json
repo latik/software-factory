@@ -16,7 +16,7 @@
     {
       "kind": "protected",
       "path": ".claude/settings.json",
-      "message": "These settings register the guard in this repository; the owner changes them by hand."
+      "message": "These settings declare the factory's release, whose plugin registers the guard in this repository; the owner changes them by hand."
     }
   ]
 }

@@ -1,18 +1,20 @@
 # Working agreement for AI agents in this repository
 
-How the work runs is the factory's: `tools/factory/docs/` (`flow.md`,
-`conventions.md`, `review.md`, `walks.md`, `constitution.md`) — read it first.
+How the work runs is the factory's: its `docs/` (`flow.md`, `conventions.md`,
+`review.md`, `walks.md`, `constitution.md`) of the release
+`.claude/settings.json` declares — read it first. The session is told where
+they are when it starts; `.factory/release path` prints it too. A session that
+was not told the factory's release when it started runs without the factory's
+skills and guard: it says so before any step.
 
-The constitution has two parts, both binding: the factory's,
-`tools/factory/docs/constitution.md`, and this project's,
-`.specify/memory/constitution.md`. The base branch and what each review pass
-means here are in `.factory/review.md`.
+The constitution has two parts, both binding: the factory's `constitution.md`
+and this project's, `.specify/memory/constitution.md`. The base branch and what
+each review pass means here are in `.factory/review.md`.
 
-Setup for a fresh clone: `git clone --recurse-submodules`, or
-`git submodule update --init` after a clone or a `git worktree add`. The
-factory is `tools/factory/`, a submodule pinned to a tag; its skills load
-through the links in `.claude/skills/` and its guard through
-`.claude/settings.json`. The project's declarations are `.factory/`.
+The factory is installed, not carried: `.factory/release install` installs the
+declared release for the gates and for this project's sessions, and the
+factory's skills are offered as `/factory:<name>`. The project's declarations
+are `.factory/`.
 
 ## Stack profile
 

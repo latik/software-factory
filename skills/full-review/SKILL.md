@@ -1,13 +1,13 @@
 ---
 name: full-review
-description: 'Full review of a worktree diff against the base branch, step 3 of the Implementation Flow — /code-review high, /ocr-review, /codex-review, a security review and an over-engineering review in parallel, the spec checked FR by FR, the mockup when the diff touches UI, one verifier over the union, one report. Use for any review of a branch: «ревью», «сделай ревью», «полное ревью», «проверь по спеке», or /full-review. Optional args: spec number (042), base ref (default: the base `.factory/review.md` names). Trigger: /full-review'
+description: 'Full review of a worktree diff against the base branch, step 3 of the Implementation Flow — /code-review high, /factory:ocr-review, /factory:codex-review, a security review and an over-engineering review in parallel, the spec checked FR by FR, the mockup when the diff touches UI, one verifier over the union, one report. Use for any review of a branch: «ревью», «сделай ревью», «полное ревью», «проверь по спеке», or /factory:full-review. Optional args: spec number (042), base ref (default: the base `.factory/review.md` names). Trigger: /factory:full-review'
 ---
 
 # Full review
 
 Five reviewers, the spec and the mockup, one verifier, one report. Nothing goes outside the worktree: no push, no review note, no message, until the user asks.
 
-`.factory/review.md` is the project's half of this skill: its base branch, what each pass means, what reviewers may not run, where the UI and the mockup are, the over-engineering reviewer, the report's language. Read it first; below, `<base>` is the base its § Base names, or the argument. The base never comes from a remote, so the review runs the same in a repository that has none. Without `.factory/review.md`, or with a `[[blank:` left in § Base, stop and say so: `python3 tools/factory/bin/factory_check.py` names what is missing.
+`.factory/review.md` is the project's half of this skill: its base branch, what each pass means, what reviewers may not run, where the UI and the mockup are, the over-engineering reviewer, the report's language. Read it first; below, `<base>` is the base its § Base names, or the argument. The base never comes from a remote, so the review runs the same in a repository that has none. Without `.factory/review.md`, or with a `[[blank:` left in § Base, stop and say so: `python3 "$(.factory/release path)/bin/factory_check.py"` names what is missing.
 
 ## 0. Scope
 
@@ -25,7 +25,7 @@ git -C $W diff <base>...HEAD > <scratchpad>/security.diff
 
 The merge base is the commit the report names beside the base; the diff file is what the security reviewer reads.
 
-Check the base as `/ocr-review` step 1 does: a base rewritten in place makes a branch cut before the rewrite review the whole history. Rebase first if `git merge-base <base> HEAD` is not the commit the branch was cut from.
+Check the base as `/factory:ocr-review` step 1 does: a base rewritten in place makes a branch cut before the rewrite review the whole history. Rebase first if `git merge-base <base> HEAD` is not the commit the branch was cut from.
 
 The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → `specs/042-*/`). A branch carrying several specs is checked against each `spec NNN |` subject in `git log <base>..HEAD`.
 
@@ -33,7 +33,7 @@ The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → 
 
 **`/code-review high`** on `<base>...HEAD` of the worktree.
 
-**`/codex-review`** — its steps 1–2, in the background, output to the scratchpad. It takes minutes; don't poll, the notification comes.
+**`/factory:codex-review`** — its steps 1–2, in the background, output to the scratchpad. It takes minutes; don't poll, the notification comes.
 
 **Security** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`. Read `CLAUDE.md`, the factory's `docs/review.md` pass 5, `.factory/review.md` and `specs/<NNN-topic>/spec.md`. The change is the diff in `<scratchpad>/security.diff`. Apply the `security-review` skill's criteria to that file; do not let it compute a diff of its own, which reads the remote's default branch. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with file:line, the attack (who sends what, what they reach) and severity." The project's focus is `.factory/review.md` § Pass 5.
 
@@ -41,7 +41,7 @@ The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → 
 
 ## 2. While they run: OCR
 
-`/ocr-review` steps 1–3: preview, rules, batches, one subagent per batch in the background. Every `reviewable_files` entry ends reviewed or skipped with a reason; the coverage goes into the report.
+`/factory:ocr-review` steps 1–3: preview, rules, batches, one subagent per batch in the background. Every `reviewable_files` entry ends reviewed or skipped with a reason; the coverage goes into the report.
 
 ## 3. Spec
 
@@ -49,7 +49,7 @@ The spec: the argument, otherwise the `NNN` of the branch name (`042-topic` → 
 
 | FR / SC | where (file:line, test) | ✅ / ⚠️ / ❌ |
 
-Answers in the spec's Clarifications section count as requirements. Code no spec asks for is a row "out of scope" (`docs/review.md` pass 2); the idea goes to `specs/BACKLOG.md`, not into the change. A divergence from `plan.md` that `plan.md` or `research.md` doesn't record is a finding (pass 3). `/speckit-converge` already found nothing unbuilt by this step, so a ❌ here is a converge miss, worth saying so.
+Answers in the spec's Clarifications section count as requirements. Code no spec asks for is a row "out of scope" (`docs/review.md` pass 2); the idea goes to `specs/BACKLOG.md`, not into the change. A divergence from `plan.md` that `plan.md` or `research.md` doesn't record is a finding (pass 3). `/factory:speckit-converge` already found nothing unbuilt by this step, so a ❌ here is a converge miss, worth saying so.
 
 ## 4. Mockup (only when the diff touches UI)
 

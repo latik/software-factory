@@ -12,8 +12,8 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 → worktree → implement → converge (until nothing is unbuilt) → full-review → fix → land → fold
 ```
 
-- **One order.** A project runs `/speckit.constitution` when it is set up —
-  after `python3 tools/factory/bin/init.py` and its blanks — and again only to
+- **One order.** A project runs `/factory:speckit-constitution` when it is set up —
+  after `python3 <release>/bin/init.py` and its blanks — and again only to
   amend its constitution. Every feature's cycle starts at specify, as above.
 - **The adoption is `1.0.0`.** The constitution init writes is unadopted at
   `0.1.0`, and filling a blank before the last raises nothing; the commit that
@@ -81,40 +81,49 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 
 Every implement and every code change runs in its own worktree, never in the
 main checkout. A change to the factory is made in the factory's own checkout,
-never in a project's submodule checkout of it, which only moves with the pin.
+never in a project, which runs an installed release it does not edit.
 
 1. `git worktree add .claude/worktrees/<NNN-topic> -b <NNN-topic> <base>`, then
    work there. A `cd` does not carry between tool calls: set
    `W=<absolute worktree path>` and use `git -C $W`, `make -C $W` and absolute
    file paths. A stray write in the main checkout is someone else's breakage.
-   Where the factory is a submodule, `git -C $W submodule update --init` comes
-   next: a new worktree's submodule is empty, and the guard it loads with it.
 2. The worktree runs its own stack, as the project's stack profile says; its
    gates run there.
-3. After converge finds nothing unbuilt, `/full-review` runs on the worktree's
+3. After converge finds nothing unbuilt, `/factory:full-review` runs on the worktree's
    diff against the base. Confirmed findings are fixed in the same change; the
    ones left are reported.
 4. The spec's commit is already on the base, so implement commits on top of it
    as `git commit --fixup=<spec commit>`; folding inside the worktree would
    rewrite the base and the landing could not fast-forward.
 5. Land: rebase the worktree on the base, then `git merge --ff-only <NNN-topic>`
-   from the main checkout, with `git submodule update --init` in the same
-   command when the change moves a submodule. Then fold on the base:
+   from the main checkout. Then fold on the base:
    `bin/history.py fold`. Afterwards tear the worktree's stack down,
-   `git worktree remove --force` when it holds a submodule, `git branch -D`
+   `git worktree remove`, `git branch -D`
    once `git diff <base> <NNN-topic>` is empty, since the fold rewrote its
    commits.
 
-## The pin
+## The release
 
-A project that carries the factory as a submodule runs the version its gitlink
-names. Moving the pin is one commit: `git -C <path> fetch --tags`, `git -C
-<path> checkout vX.Y.Z`, `git add <path>`. The commit carries the subject of the
-spec that needs the new version: `bin/history.py fixup` would fold it into the
-spec that moved the pin last. A release the project takes on its own, with no
-spec that needs it, is one commit changing only the gitlink, subject
+A project runs the release its `.claude/settings.json` declares as the `ref` of
+the `factory` marketplace: its sessions through the runtime's plugin, its gate
+command and CI through `.factory/release`, which reads the same `ref`.
+`.factory/release install` installs it on a machine: a clone of the tag in the
+factory's store, and the session's plugin at that tag. Taking a release is one
+commit changing only `ref`, made by the owner, the settings being protected:
+then `.factory/release install` and a restart of the sessions. The commit
+carries the subject of the spec that needs the new release: `bin/history.py
+fixup` would fold it into the spec that took a release last. A release the
+project takes on its own, with no spec that needs it, has the subject
 `factory | vX.Y.Z: <what changes for the project>`. The factory's repository
-is pushed, tag included, before the project that pins it.
+is pushed, tag included, before any project takes the release.
+
+A new project starts from a release cloned into the store
+(`git clone --depth 1 --branch vX.Y.Z <url> <store>/vX.Y.Z`, the store being
+`${XDG_DATA_HOME:-$HOME/.local/share}/factory`) and its
+`python3 <store>/vX.Y.Z/bin/init.py`. A project that still carries the factory
+as `tools/factory` runs `python3 <store>/vX.Y.Z/bin/move.py` of a release that
+has the move, in a terminal rather than through a session, whose guard would
+put the protected settings back; it commits the move as taking that release.
 
 ## The checkout is shared
 
@@ -153,7 +162,7 @@ the stack's tip after the rebase.
 - **One commit per spec**: `spec NNN | <sentence>`. Other subjects are
   `backlog | …`, `docs | …`, `adr NNNN | …` and, for a release taken on its
   own and for the commit that installs the factory, `factory | vX.Y.Z: …`
-  (§ The pin); scaffold and tooling with no spec fold into the root commit,
+  (§ The release); scaffold and tooling with no spec fold into the root commit,
   which the history tools fold into while no release tag stands above it. A
   fix that makes its target's subject false is committed as
   `git commit --fixup=amend:<target>` with the new subject, and folds with
@@ -205,7 +214,7 @@ that touches the file to it, and needs the whole history, not a shallow clone.
 
 ## Reviews
 
-`/full-review` is the standing step before landing, even on a small fix. Its
+`/factory:full-review` is the standing step before landing, even on a small fix. Its
 reviewers find different things — one reviewer's per-file coverage and another's
 cross-module scenarios rarely overlap — so all of them run, and one verifier
 confirms the union. Over a security- or deploy-shaped fix of your own, run the

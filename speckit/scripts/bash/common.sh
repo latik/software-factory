@@ -68,13 +68,12 @@ get_repo_root() {
         return
     fi
 
-    local script_dir="$(CDPATH="" cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    local superproject
-    superproject=$(git -C "$script_dir" rev-parse --show-superproject-working-tree 2>/dev/null)
-    if [[ -n "$superproject" ]]; then
-        echo "$superproject"
+    local toplevel
+    if toplevel=$(git rev-parse --show-toplevel 2>/dev/null); then
+        echo "$toplevel"
         return
     fi
+    local script_dir="$(CDPATH="" cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     (cd "$script_dir/../../.." && pwd)
 }
 

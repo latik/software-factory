@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import os
 import re
 import shutil
@@ -7,10 +8,11 @@ import sys
 
 FACTORY = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 SCAFFOLD = os.path.join(FACTORY, "scaffold")
-SKILLS = os.path.join(FACTORY, "skills")
 BLANK = re.compile(r"\[\[blank:\s*(.*?)\]\]")
 WORKTREES = ".claude/worktrees/"
 STACK_PROFILE = re.compile(r"^## Stack profile\s*$", re.MULTILINE)
+RELEASE = "[[release]]"
+SETTINGS = ".claude/settings.json"
 
 
 def scaffold_paths(factory=FACTORY):
@@ -25,11 +27,9 @@ def scaffold_paths(factory=FACTORY):
     return sorted(paths)
 
 
-def skill_names(factory=FACTORY):
-    skills = os.path.join(factory, "skills")
-    if not os.path.isdir(skills):
-        return []
-    return sorted(name for name in os.listdir(skills) if os.path.isdir(os.path.join(skills, name)))
+def release(factory=FACTORY):
+    with open(os.path.join(factory, ".claude-plugin/plugin.json"), encoding="utf-8") as handle:
+        return "v" + json.load(handle)["version"]
 
 
 def git(cwd, *args):
@@ -58,11 +58,24 @@ def through_link(root, rel):
     return None
 
 
+def links_into_factory(entry):
+    if "tools/factory/" in os.readlink(entry):
+        return True
+    directory = os.path.realpath(entry)
+    while directory != os.path.dirname(directory):
+        try:
+            with open(os.path.join(directory, ".claude-plugin/plugin.json"), encoding="utf-8") as handle:
+                manifest = json.load(handle)
+        except (OSError, ValueError, RecursionError):
+            manifest = None
+        if isinstance(manifest, dict) and manifest.get("name") == "factory":
+            return True
+        directory = os.path.dirname(directory)
+    return False
+
+
 def project_root():
-    superproject = git(FACTORY, "rev-parse", "--show-superproject-working-tree")
-    if superproject.returncode == 0 and superproject.stdout.strip():
-        return os.path.realpath(superproject.stdout.strip())
-    toplevel = git(FACTORY, "rev-parse", "--show-toplevel")
+    toplevel = git(os.getcwd(), "rev-parse", "--show-toplevel")
     if toplevel.returncode != 0:
         return None
     root = os.path.realpath(toplevel.stdout.strip())
@@ -88,10 +101,7 @@ def blanks(root, factory=FACTORY):
 
 
 def missing(root, factory=FACTORY):
-    paths = [rel for rel in scaffold_paths(factory) if not os.path.lexists(os.path.join(root, rel))]
-    links = [f".claude/skills/{name}" for name in skill_names(factory)
-             if not os.path.lexists(os.path.join(root, ".claude/skills", name))]
-    return paths + links
+    return [rel for rel in scaffold_paths(factory) if not os.path.lexists(os.path.join(root, rel))]
 
 
 def fail(lines, rel, reason):
@@ -104,7 +114,7 @@ def fail(lines, rel, reason):
 def main():
     root = project_root()
     if root is None:
-        sys.stderr.write("init: not inside a git repository that installs the factory; nothing written\n")
+        sys.stderr.write("init: not inside a git repository other than the factory; nothing written\n")
         sys.exit(2)
 
     lines = []
@@ -122,29 +132,14 @@ def main():
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.copyfile(os.path.join(SCAFFOLD, rel), target)
             shutil.copymode(os.path.join(SCAFFOLD, rel), target)
+            if rel == SETTINGS:
+                with open(target, encoding="utf-8") as handle:
+                    text = handle.read()
+                with open(target, "w", encoding="utf-8") as handle:
+                    handle.write(text.replace(RELEASE, release()))
         except OSError as error:
             fail(lines, rel, error)
         lines.append((rel, f"wrote {rel}"))
-        written += 1
-
-    links = os.path.join(root, ".claude/skills")
-    for name in skill_names():
-        rel = f".claude/skills/{name}"
-        target = os.path.join(links, name)
-        if os.path.lexists(target):
-            lines.append((rel, f"kept  {rel}"))
-            kept += 1
-            continue
-        link = through_link(root, rel)
-        if link:
-            fail(lines, rel, f"{link} is a link")
-        destination = os.path.relpath(os.path.join(SKILLS, name), links)
-        try:
-            os.makedirs(links, exist_ok=True)
-            os.symlink(destination, target)
-        except OSError as error:
-            fail(lines, rel, error)
-        lines.append((rel, f"wrote {rel} -> {destination}"))
         written += 1
 
     for _, line in sorted(lines):

@@ -4,7 +4,7 @@ import os
 import re
 import sys
 
-from init import BLANK
+from init import BLANK, FACTORY
 
 DECLARATIONS = ".factory/comments.json"
 PHP_WHITESPACE = " \t\n\r\0\x0b"
@@ -205,13 +205,13 @@ def main():
     declarations = load()
     listed = (declarations.get("judged") or []) + (declarations.get("hash") or [])
     if not listed:
-        sys.stderr.write(f"comments-check: no files declared to read; python3 tools/factory/bin/init.py writes {DECLARATIONS}\n")
+        sys.stderr.write(f"comments-check: no files declared to read; python3 {os.path.join(FACTORY, 'bin/init.py')} writes {DECLARATIONS}\n")
         sys.exit(1)
     for extension in listed:
         blank = BLANK.search(extension)
         if blank:
             sys.stderr.write(f"comments-check: {DECLARATIONS}: blank: {blank.group(1)}; "
-                             "python3 tools/factory/bin/factory_check.py names every blank\n")
+                             f"python3 {os.path.join(FACTORY, 'bin/factory_check.py')} names every blank\n")
             sys.exit(1)
     gate = Gate(declarations)
     gate.run(diff)
