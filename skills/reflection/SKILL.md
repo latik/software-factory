@@ -19,7 +19,7 @@ improve future interactions.
   2. Fan out one subagent per chunk (parallel, in a single message) to return candidate learnings: type (feedback/user/project/reference), slug, fact, evidence quote with date, confidence.
   3. Merge and dedupe the candidates yourself before proposing.
 - **`/factory:reflection session` — current conversation only.** Skip the transcript scan entirely and analyze just this conversation. Say so explicitly in the output — do not imply the whole project history was analyzed.
-- **Always read the memory index first** (`~/.claude/projects/$project/memory/MEMORY.md`, `$project` as in the scan above) and skip anything it already covers — tighten an existing memory in place instead of duplicating it.
+- **Always read the memory index first** (`~/.claude/projects/$project/memory/MEMORY.md`, `$project` as in the scan above) and skip anything it already covers. Tighten an existing memory in place instead of duplicating it.
 - **Persist what survives**: accepted learnings become memory files (one fact per file, frontmatter + `MEMORY.md` index line). Project CLAUDE.md only gets team-wide conventions, never personal preferences.
 - If a scan yields nothing durable, say exactly that in one line — do not pad empty template sections.
 

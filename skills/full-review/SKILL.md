@@ -7,7 +7,7 @@ description: 'Full review of a worktree diff against the base branch, step 3 of 
 
 The reviewers of steps 1–2, the spec and the mockup, one verifier, one report. Nothing goes outside the worktree: no push, no review note, no message, until the user asks.
 
-`.factory/review.md` is the project's half of this skill: its base branch, what each pass means, what reviewers may not run, where the UI and the mockup are, the over-engineering reviewer, the report's language. Read it first; below, `<base>` is the base its § Base names, or the argument. The base never comes from a remote, so the review runs the same in a repository that has none. Without `.factory/review.md`, or with a `[[blank:` left in § Base, stop and say so: `python3 "$(.factory/release path)/bin/factory_check.py"` names what is missing.
+`.factory/review.md` is the project's half of this skill. It names the base branch, what each pass means and what reviewers may not run. It also names where the UI and the mockup are, the over-engineering reviewer and the report's language. Read it first; below, `<base>` is the base its § Base names, or the argument. The base never comes from a remote, so the review runs the same in a repository that has none. Without `.factory/review.md`, or with a `[[blank:` left in § Base, stop and say so: `python3 "$(.factory/release path)/bin/factory_check.py"` names what is missing.
 
 ## 0. Scope
 
@@ -54,10 +54,10 @@ Each reviewer is one record: how it runs, then its fields. **Header** is its mar
 **Over-engineering** — a `general-purpose` Agent, in the background, given the reviewer `.factory/review.md` names, applied to `git diff <base>...HEAD`, READ-ONLY, its list returned as is. It hunts only what can be deleted: reinvention, abstractions with one implementation, dead flexibility. Bugs are not its job. Without one named, skip it in one line.
 - Header: `simplify`
 - Section: `### Simplify`, as `- file:line — what to remove → what replaces it`.
-- Confirmed: by the session against the code, not the verifier: kept only when it cuts code without cutting what the design requires, a layer the constitution names and, where `.factory/review.md` has a § What simplification keeps, what it lists.
+- Confirmed: by the session against the code, not the verifier. It is kept only when it cuts code without cutting what the design requires or a layer the constitution names. Where `.factory/review.md` has a § What simplification keeps, what it lists is not cut either.
 - Act: only when the user asks.
 
-**Design** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`; `<release>` is what `.factory/release path` prints there. Read `CLAUDE.md`, pass 8 of `<release>/docs/review.md`, `.factory/review.md`, `<release>/docs/constitution.md`, `.specify/memory/constitution.md` and `specs/<NNN-topic>/spec.md`. Apply pass 8 to `git diff <base>...HEAD`. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with the responsibility, the element that holds it (file:line), the element that should, the principles it cites and the change that costs more because of it; with none, say so in one line." The pass carries its criteria; the brief names none of them.
+**Design** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`; `<release>` is what `.factory/release path` prints there. Read `CLAUDE.md`, pass 8 of `<release>/docs/review.md`, `.factory/review.md`, `<release>/docs/constitution.md`, `.specify/memory/constitution.md` and `specs/<NNN-topic>/spec.md`. Apply pass 8 to `git diff <base>...HEAD`. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with the responsibility, the element that holds it (file:line) and the element that should. Add the principles it cites and the change that costs more because of it. With none, say so in one line." The pass carries its criteria; the brief names none of them.
 - Header: `design`
 - Section: `### Design`, as `| # | file:line | responsibility → where it belongs | principles | the change it makes costlier | source | status |`; one that carries a failure scenario is a bug (`docs/review.md` pass 4) and goes to Findings.
 - Confirmed: by the verifier, only when the change it names holds on HEAD: it touches the places the finding lists, and fewer after the move.
@@ -91,14 +91,14 @@ The spec beats the mockup. Code that follows the spec where the mockup differs i
 
 Reviewers produce false positives. So:
 
-1. Merge the findings of every reviewer whose record has them confirmed by the verifier, and of the spec check; join duplicates and list every reviewer that found one in the source column: agreement is a signal.
-2. Hand the union to one `general-purpose` verifier, adversarially against the worktree: CONFIRMED as the finding's record says, REFUTED with the file:line that prevents it, PLAUSIBLE with what would settle it. A behaviour the spec or research explicitly accepts is REFUTED. Tests as `.factory/review.md` allows a verifier, never the full suite.
+1. Merge the findings of every reviewer whose record has them confirmed by the verifier, and of the spec check. Join duplicates and list every reviewer that found one in the source column: agreement is a signal.
+2. Hand the union to one `general-purpose` verifier, adversarially against the worktree. It returns CONFIRMED as the finding's record says, REFUTED with the file:line that prevents it, PLAUSIBLE with what would settle it. A behaviour the spec or research explicitly accepts is REFUTED. Tests as `.factory/review.md` allows a verifier, never the full suite.
 3. Check yourself, against the code, the findings a record has the session confirm.
 4. Each finding goes to the Section its record names, with its status. Where findings of two sections cover the same lines, both are shown side by side and reconciled before either is acted on.
 
 ## 6. Act
 
-Fix every CONFIRMED finding whose record's Act is `in the same change`, and every one of the spec check; a gap in the spec becomes a `tasks.md` amendment first. Of the confirmed findings, the others are applied only when the user asks. In a stacked branch a fix folds into the commit that introduced the line.
+Fix every CONFIRMED finding whose record's Act is `in the same change`, and every one of the spec check. A gap in the spec becomes a `tasks.md` amendment first. Of the confirmed findings, the others are applied only when the user asks. In a stacked branch a fix folds into the commit that introduced the line.
 
 ## 7. Report
 

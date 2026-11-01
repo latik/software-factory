@@ -20,10 +20,10 @@ project.
 What `docs/flow.md` leaves to the stack.
 
 - **Where each step runs.** On the session machine, in any clone of this
-  repository; a session starts there with `claude --plugin-dir .`, so its
+  repository. A session starts there with `claude --plugin-dir .`, so its
   skills, guard and `SessionStart` note are the working tree's, offered as
   `/factory:<name>`. A session not told at its start that it runs this working
-  tree has neither the skills nor the guard: it says so before any step. CI is
+  tree has neither the skills nor the guard. It says so before any step. CI is
   GitHub Actions, `.github/workflows/gates.yml`.
 - **A worktree's stack.** None: `git worktree add .claude/worktrees/NNN-topic -b
   NNN-topic main`, and the gates run in it as they are.

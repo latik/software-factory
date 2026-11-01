@@ -1,9 +1,9 @@
 # How the factory runs
 
 The cycle, the worktree, the reviews and the history, for any project that
-installs the factory. What is the project's — its stack, its ports, its test
-runner, its base branch — is in the project's own `CLAUDE.md` under "Stack
-profile" and in `.factory/`.
+installs the factory. What is the project's is in its own `CLAUDE.md` under
+"Stack profile" and in `.factory/`. That is its stack, its ports, its test runner
+and its base branch.
 
 ## The cycle
 
@@ -16,32 +16,33 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
   after `python3 <release>/bin/init.py` and its blanks — and again only to
   amend its constitution. Every feature's cycle starts at specify, as above.
 - **The adoption is `1.0.0`.** The constitution init writes is unadopted at
-  `0.1.0`, and filling a blank before the last raises nothing; the commit that
-  fills its last blank adopts it and raises it to `1.0.0`, which
-  `bin/constitution_check.py` holds it to, as it holds a constitution first
+  `0.1.0`, and filling a blank before the last raises nothing. The commit that
+  fills its last blank adopts it and raises it to `1.0.0`.
+  `bin/constitution_check.py` holds it to that, as it holds a constitution first
   committed with no blank. Until then the guard leaves it, like any protected
   file that still holds a blank, open to edit.
 - **The gates run from set-up.** `.factory/check` runs the factory's gates
   over the whole project, then the stack's. The installing commit still holds
   blanks, which they refuse; the commit that fills the last one is the first
   they pass, before any code. Before the first code the stack's blank says it
-  has none yet, since a stack's tools may refuse an empty project; the
+  has none yet, since a stack's tools may refuse an empty project. The
   stack's gates join with the task that writes the first code.
 - **Each repository counts its own.** Specs are numbered from `001` and
   decisions from `D-1`, counted in the repository's own `specs/` alone. A
   repository whose history already carries another sequence's subjects names
-  in `.factory/history-restart` the tag its own count starts after;
+  in `.factory/history-restart` the tag its own count starts after.
   `bin/history.py fixup` refuses to aim at a commit at or below it.
 - A spec starts from the owner's words ("let's write the spec", or a keyword the
   session offered). It names the intent it implements, or `none` with whose
   request and when.
 - **The stages chain on by themselves.** A bare "go" carries no information;
   waiting for it costs the owner a round trip per stage. Stop only where the
-  owner's answer changes what happens: a clarify question, a naming choice, a
-  scope fork, a destructive or outward step other than a push (§ History). At
+  owner's answer changes what happens. Those places are a clarify question, a
+  naming choice, a scope fork, or a destructive or outward step other than a push
+  (§ History). At
   the end of a run, report what was done instead of offering the next stage.
 - **Clarify asks one question per message**: short context, options with their
-  consequences, a recommendation; wait for the answer (one letter is enough),
+  consequences, a recommendation. Wait for the answer (one letter is enough),
   then ask the next. A wall of option tables is hard to answer on a phone and
   mixes decisions that depend on each other.
 - **An analyze finding with a recommended fix is applied, not asked about.** A
@@ -53,10 +54,10 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 
 - **No code without a spec.** Code that precedes its specification is parked:
   lifted onto a branch with a tag, the files its owning specs govern restored,
-  the gates green again; it re-enters one feature at a time under a spec that
+  the gates green again. It re-enters one feature at a time under a spec that
   asks for it. It is never retro-specified where it lies.
 - **A fix amends the spec that owns the code.** A bug is fixed and folded into
-  that spec's commit; a capability the spec should have covered is written into
+  that spec's commit. A capability the spec should have covered is written into
   its `spec.md`, then analyze and implement run again. When the owner accepts
   built behaviour that an FR contradicts, the FR is rewritten, same spec, no new
   number. Anything genuinely new is one line in `specs/BACKLOG.md`.
@@ -70,7 +71,7 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
   guessed; every pinned version can be defended.
 - **Names are offered, not defended.** A new namespace, entity, field or
   variable gets two or three candidates, each with one line on what it implies
-  for the next extension; a bare "`<name>` ?" from the owner means "offer
+  for the next extension. A bare "`<name>` ?" from the owner means "offer
   better names". A rejected name is renamed across code, spec and docs in the
   originating commit.
 - **A separation is proved against an empty repository**, never against a
@@ -93,7 +94,7 @@ never in a project, which runs an installed release it does not edit.
    diff against the base. Confirmed findings are fixed in the same change, a
    design finding only when the owner asks; the ones left are reported.
 4. The spec's commit is already on the base, so implement commits on top of it
-   as `git commit --fixup=<spec commit>`; folding inside the worktree would
+   as `git commit --fixup=<spec commit>`. Folding inside the worktree would
    rewrite the base and the landing could not fast-forward.
 5. Land: rebase the worktree on the base, then `git merge --ff-only <NNN-topic>`
    from the main checkout. Then fold on the base:
@@ -105,8 +106,8 @@ never in a project, which runs an installed release it does not edit.
 ## The release
 
 A project runs the release its `.claude/settings.json` declares as the `ref` of
-the `factory` marketplace: its sessions through the runtime's plugin, its gate
-command and CI through `.factory/release`, which reads the same `ref`.
+the `factory` marketplace. Its sessions run it through the runtime's plugin. Its
+gate command and CI run it through `.factory/release`, which reads the same `ref`.
 `.factory/release install` installs it on a machine: a clone of the tag in the
 factory's store, and the session's plugin at that tag. Taking a release is one
 commit changing only `ref`, made by the owner, the settings being protected:
@@ -122,12 +123,13 @@ A new project starts from a release cloned into the store
 `${XDG_DATA_HOME:-$HOME/.local/share}/factory`) and its
 `python3 <store>/vX.Y.Z/bin/init.py`. A project that still carries the factory
 as `tools/factory` runs `python3 <store>/vX.Y.Z/bin/move.py` of a release that
-has the move, in a terminal rather than through a session, whose guard would
-put the protected settings back; it commits the move as taking that release.
+has the move. It runs it in a terminal rather than through a session, whose
+guard would put the protected settings back. It commits the move as taking that
+release.
 A project whose CI runs on a service of its own keeps that definition, which
-runs `.factory/check`, in place of `.github/workflows/gates.yml`; a project
+runs `.factory/check`, in place of `.github/workflows/gates.yml`. A project
 whose tree is older than the comment gate names a tag of its own as `since` in
-`.factory/comments.json`, and the lines before it are debt in its backlog.
+`.factory/comments.json`. The lines before it are debt in its backlog.
 
 ## The checkout is shared
 
@@ -143,7 +145,7 @@ turn runs.
 - Never `git commit --amend` on the base branch in the main checkout: another
   session may have landed between two of your commits. A follow-up there is
   always a new `fixup!` commit.
-- To move history under someone else's uncommitted edits, do not stash: rewrite
+- To move history under someone else's uncommitted edits, do not stash. Rewrite
   in a temporary worktree, check the rewritten tip's tree, then
   `git reset --soft <tip>` in the main checkout.
 - A spec-kit script is told the spec it works on:
@@ -164,44 +166,44 @@ the stack's tip after the rebase.
 ## History
 
 - **One commit per spec**: `spec NNN | <sentence>`. Other subjects are
-  `backlog | …`, `docs | …`, `adr NNNN | …` and, for a release taken on its
-  own and for the commit that installs the factory, `factory | vX.Y.Z: …`
-  (§ The release); scaffold and tooling with no spec fold into the root commit,
+  `backlog | …`, `docs | …`, `adr NNNN | …` and `factory | vX.Y.Z: …`. The last
+  is for a release taken on its own and the commit that installs the factory
+  (§ The release). Scaffold and tooling with no spec fold into the root commit,
   which the history tools fold into while no release tag stands above it. A
   fix that makes its target's subject false is committed as
   `git commit --fixup=amend:<target>` with the new subject, and folds with
   it. A fix that spans several specs' code gets its own commit under the ADR
   it conforms to.
-- **A fix folds into the commit that introduced its lines**, at once:
+- **A fix folds into the commit that introduced its lines**, at once.
   `bin/history.py fixup` picks the `git blame` owner above the latest `v*` tag,
-  else the same spec's nearest commit above it; what does not fold is renamed
+  else the same spec's nearest commit above it. What does not fold is renamed
   `spec NNN | <sentence>`, never ported by hand. `bin/history.py fold` is for
-  fixups made by hand. Both run a lint on every rewritten tree: the command
+  fixups made by hand. Both run a lint on every rewritten tree. It is the command
   the environment's `HISTORY_LINT` names, split into words and run without a
-  shell, otherwise the project's executable `.factory/history-lint`. It reads
-  a tar of files on stdin, exits 0 when they all parse, 1 with the names that
-  do not on stdout, anything else when it cannot tell; a 1 that names none of
-  the files it was given is a lint that cannot tell, and nothing folds. Init
+  shell. Otherwise it is the project's executable `.factory/history-lint`. It
+  reads a tar of files on stdin. It exits 0 when they all parse, 1 with the names
+  that do not on stdout, anything else when it cannot tell. A 1 that names none
+  of the files it was given is a lint that cannot tell, and nothing folds. Init
   writes that contract into `.factory/history-lint` with one blank, an arm
-  per kind of file the project parses; a lint that still holds the blank
+  per kind of file the project parses. A lint that still holds the blank
   folds nothing. A project with nothing to parse deletes the blank's line,
   leaving no arm, or exports `HISTORY_LINT="sh -c 'cat >/dev/null'"`.
 - **The latest release tag pins history.** Nothing at or below it is rewritten
   and no fixup aims there; before a fold, check `git tag --contains <target>`.
-  The gates run `bin/history.py check HEAD`: a fix aimed at or below the
-  latest release or at no commit, and a release tag over a pending fix, fail
-  them.
+  The gates run `bin/history.py check HEAD`. A fix aimed at or below the
+  latest release or at no commit fails them, and so does a release tag over a
+  pending fix.
 - **Look before squashing**: count the spec's commits and answer in one word
   ("already one" / "N, squashing") — an earlier session may have done it.
 - Rewrites keep a backup tag until the rewritten history is pushed, then delete
   it.
 - **No session trailer** in commit messages.
-- **Push once the gates pass**, unasked: after a landing and after every fold,
-  as `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the remote
-  tip the session fetched and built on. A local commit that nothing pushes is
-  one another session pins or rebases onto while the remote never sees it. A
+- **Push once the gates pass**, unasked: after a landing and after every fold.
+  Push as `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the
+  remote tip the session fetched and built on. A local commit that nothing pushes
+  is one another session pins or rebases onto while the remote never sees it. A
   refused lease means someone else moved the branch: fetch, rebase onto it, run
-  the gates again, push; a second refusal, or a remote change the session
+  the gates again, push. A second refusal, or a remote change the session
   cannot place, goes to the owner and is never forced. A push never stands in
   for a step the project keeps for its owner, such as a production deploy.
 
@@ -213,32 +215,32 @@ declare under `hash`. A cited source must hold the why — the gate checks the
 form, not that the source exists. The same goes for code from subagents.
 
 A commit that amends a constitution raises its `**Version:**` line in the same
-commit; `bin/constitution_check.py <file>` holds every commit in the history
+commit. `bin/constitution_check.py <file>` holds every commit in the history
 that touches the file to it, and needs the whole history, not a shallow clone.
 
 ## Reviews
 
 `/factory:full-review` is the standing step before landing, even on a small fix. Its
-reviewers find different things — one reviewer's per-file coverage and another's
-cross-module scenarios rarely overlap — so all of them run, and one verifier
+reviewers find different things: one reviewer's per-file coverage and another's
+cross-module scenarios rarely overlap. So all of them run, and one verifier
 confirms the union. Over a security- or deploy-shaped fix of your own, run the
-reviews again and then one verifier over the fixed code with a numbered list of
+reviews again. Then run one verifier over the fixed code, with a numbered list of
 what it must confirm. The owner may drop the review for one landing; the review
 is then owed and run later.
 
 Every couple of weeks the code is reviewed against the constitution and the
-docs from scratch, into a numbered findings document that records and does not
-decide. Findings are then fixed by number, in parallel sessions, under the spec
-that owns the code; a decision a finding forces becomes an ADR; the review is
-refreshed afterwards.
+docs from scratch. The result is a numbered findings document that records and
+does not decide. Findings are then fixed by number, in parallel sessions, under
+the spec that owns the code. A decision a finding forces becomes an ADR. The
+review is refreshed afterwards.
 
 ## A spec is closed by a person
 
 Green gates do not close a spec; its exit criterion does, walked by a person
 where a machine cannot (`walks.md`). Keep, per spec, what still needs a person:
-plain steps — what to open, what to press, what should happen — with the
-scenario id in brackets, and what the logs already prove apart from it. Offer
-the list after every deploy. Record a walk in the owning spec's `tasks.md` the
-moment a person reports it; before handing anyone a list, read the open tasks
+plain steps with the scenario id in brackets, and what the logs already prove
+apart from it. The steps say what to open, what to press and what should happen.
+Offer the list after every deploy. Record a walk in the owning spec's `tasks.md`
+the moment a person reports it. Before handing anyone a list, read the open tasks
 and ask rather than assume an unrecorded walk is undone. A waiver from the
 owner is written into `tasks.md` as waived.

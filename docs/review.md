@@ -3,14 +3,14 @@
 Read before reviewing a diff, a branch or a merge request.
 Binding context is the constitution in its two parts (`docs/constitution.md` in
 this package, the product's in `.specify/memory/constitution.md`) and the
-project's conventions; this file says what a review looks at, in what order,
+project's conventions. This file says what a review looks at, in what order,
 and what is worth saying. What each pass means in this project — its
 invariants, its failure shapes, its base branch — is `.factory/review.md`.
 
 A review does not approve. Principle VIII is explicit: the gates are the only
-mandatory approval, and every escape found in production becomes a new gate
-before it becomes a fix. A review raises findings; the project's gates and CI
-decide whether the change may land. A reviewer that found nothing says so in one
+mandatory approval. It also says that every escape found in production becomes
+a new gate before it becomes a fix. A review raises findings; the project's gates
+and CI decide whether the change may land. A reviewer that found nothing says so in one
 line rather than inventing a finding to justify the pass.
 
 ## The passes, in order
@@ -31,7 +31,7 @@ even when the code is good: the next session reads the plan, not the diff.
 
 **4 · Correctness.** Boundaries, empty and single-element cases, concurrent
 writes to the same row, partial failure halfway through a pipeline, and the
-failure shapes `.factory/review.md` names for this product.
+failure shapes `.factory/review.md` names.
 A finding here carries a concrete failure scenario — inputs or state, and the
 wrong output or crash that follows. Without one it is a guess, and guesses cost
 more to read than they save.
@@ -48,14 +48,16 @@ bound on retries?
 
 **7 · Conventions.** Prose comments, non-English identifiers or logs, bare
 TODOs, files in the repository root. These are real but cheap: the gates catch
-them, so mention them only when a gate cannot.
+them, so mention them only when a gate cannot. In the factory's own documents,
+`conventions.md` § Writing lists what a reader judges. A finding there names the
+sentence and the rule it breaks.
 
 **8 · Design.** For every responsibility the change adds or moves: which
 element holds it, and should it? The elements are whatever units the code is
-built from — modules, files, functions, scripts, skills — so a stack with no
-classes is read the same way. A responsibility the diff only moves is read at
-its new place, and the old place is checked for what was left behind; a diff
-with no code gets one line. Each criteria set below asks one question per
+built from: modules, files, functions, scripts, skills. A stack with no classes
+is read the same way. A responsibility the diff only moves is read at its new
+place, and the old place is checked for what was left behind. A diff with no
+code gets one line. Each criteria set below asks one question per
 principle; a later set is another list here.
 
 *GRASP*
@@ -79,27 +81,31 @@ principle; a later set is another list here.
 - Dependency inversion — does a stable policy depend on a detail that changes more often than it does?
 
 A finding names the responsibility, the element that holds it (file:line), the
-element that should, and the change that costs more because of it: the places
-that change touches now and after the move. Without that change it is not
+element that should, and the change that costs more because of it. It names the
+places that change touches now and after the move. Without that change it is not
 raised, as a correctness finding without its failure scenario is not. One
 misplacement several principles name is one finding citing every principle
 that names it. A finding that also carries a failure scenario is pass 4's: a
 bug, not a choice of shape.
 
 Polymorphism, Pure Fabrication, Indirection, Protected Variations, open–closed
-and dependency inversion ask for a new element — a seam over variants, an
-intermediary, an element that exists only to hold a responsibility — only for
-a variation the code already has in two or more places or a spec names; one
-only imagined raises nothing. A layer the constitution names, and, where
-`.factory/review.md` has a § What simplification keeps, what it lists, is
-given, never a coupling to remove.
+and dependency inversion ask for a new element only in one case. The case is a
+variation the code already has in two or more places or a spec names. A new
+element here is a seam over variants, an intermediary, or an element that exists
+only to hold a responsibility. A variation only imagined raises nothing. A layer
+the constitution names, and, where `.factory/review.md` has a § What
+simplification keeps, what it lists, is given, never a coupling to remove.
 
 ## Severity
 
-**Important** — the change is wrong, unsafe, or violates the constitution: data
-can leak to the wrong caller, an invariant of the product's part breaks, the
-diff does something the spec does not describe, or a plausible input produces a
-wrong result. Every Important finding states the failure scenario.
+**Important** — the change is wrong, unsafe, or violates the constitution:
+
+- data can leak to the wrong caller;
+- an invariant of the product's part breaks;
+- the diff does something the spec does not describe;
+- a plausible input produces a wrong result.
+
+Every Important finding states the failure scenario.
 
 **Nit** — style, naming, a clearer shape, a test worth adding. Say it once,
 briefly, and never more than a handful per review; a long tail of nits buries
@@ -113,5 +119,5 @@ first line so the nits are read as nits.
 It does not restate the diff. It does not praise. It does not propose a
 rewrite because another shape would have been nicer. It does not file a finding
 it cannot tie to a line and a consequence. And it does not weaken a test to make
-a change pass — when a fix is reviewed, the test that proves the bug is the part
+a change pass. When a fix is reviewed, the test that proves the bug is the part
 that must not have moved.

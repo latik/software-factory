@@ -9,17 +9,17 @@ Codex (`codex`, codex-cli, logged in through `~/.codex/auth.json`; model and eff
 
 ## 1. Confine
 
-Its default sandbox is `workspace-write` with the whole disk readable, and it walks it: `find .. -name AGENTS.md` across every sibling project, `find /` and `find ~` when it looks for a tool. Every run gets a permission profile instead: the repository read-only, temp directories writable, and only what `git` and the project's scripts need besides. Sibling projects, `~/.ssh` and `~/.codex/auth.json` read as `Operation not permitted`. In the worktree:
+Its default sandbox is `workspace-write` with the whole disk readable, and it walks it. It runs `find .. -name AGENTS.md` across every sibling project, and `find /` and `find ~` when it looks for a tool. Every run gets a permission profile instead: the repository read-only, temp directories writable, and only what `git` and the project's scripts need besides. Sibling projects, `~/.ssh` and `~/.codex/auth.json` read as `Operation not permitted`. In the worktree:
 
 ```bash
 perms="{\":minimal\"=\"read\", \":workspace_roots\"=\"read\", \":tmpdir\"=\"write\", \":slash_tmp\"=\"write\", \"$HOME/.gitconfig\"=\"read\", \"$(git config --global core.excludesfile)\"=\"read\", \"$(git rev-parse --path-format=absolute --git-common-dir)\"=\"read\"<, \"<path>\"=\"read\" for each path .factory/review.md § Codex names>}"
 ```
 
-The git common dir is the main checkout's `.git`, outside a worktree's root; the paths `.factory/review.md` § Codex names are what the project's scripts read outside the repository. A new `Operation not permitted` in the output names the next path to add as `"read"`; never widen it to `$HOME`. `codex sandbox -c 'default_permissions="review"' -c "permissions.review.filesystem=$perms" -- /bin/bash -c '<probe>'` tries a path without a review.
+The git common dir is the main checkout's `.git`, outside a worktree's root. The paths `.factory/review.md` § Codex names are what the project's scripts read outside the repository. A new `Operation not permitted` in the output names the next path to add as `"read"`; never widen it to `$HOME`. `codex sandbox -c 'default_permissions="review"' -c "permissions.review.filesystem=$perms" -- /bin/bash -c '<probe>'` tries a path without a review.
 
 ## 2. Run
 
-`<base>` is the base branch `.factory/review.md` names. Check it first, as `/factory:ocr-review` step 1 does: a base rewritten in place makes a branch cut before the rewrite review the whole history with `--base <base>`. If `git merge-base <base> HEAD` is not the commit the branch was cut from, rebase the branch onto the new `<base>` before reviewing.
+`<base>` is the base branch `.factory/review.md` names. Check it first, as `/factory:ocr-review` step 1 does. A base rewritten in place makes a branch cut before the rewrite review the whole history with `--base <base>`. If `git merge-base <base> HEAD` is not the commit the branch was cut from, rebase the branch onto the new `<base>` before reviewing.
 
 In the background, output to the scratchpad:
 

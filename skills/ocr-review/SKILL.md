@@ -12,9 +12,9 @@ OCR (`ocr`, `npm install -g @alibaba-group/open-code-review`) does the determini
 In the worktree, pick the mode by where the change is:
 
 - uncommitted: `ocr delegate preview --format json`
-- committed on the branch: `ocr delegate preview --from <base> --to HEAD --format json`, where `<base>` is the SHA of `git merge-base <base branch> HEAD`, the base branch being the one `.factory/review.md` names, or the SHA before the commits under review when only the latest ones are reviewed
+- committed on the branch: `ocr delegate preview --from <base> --to HEAD --format json`. Here `<base>` is the SHA of `git merge-base <base branch> HEAD`, the base branch being the one `.factory/review.md` names. When only the latest commits are reviewed, it is the SHA before them
 
-Check the base before previewing. A base branch rewritten in place (squashes, stripped trailers) shares only its root with a branch cut before the rewrite: the merge base falls to the root and the preview lists the whole repository. If `git merge-base <base branch> HEAD` is not the commit the branch was cut from, or `git rev-list --count <base>..HEAD` exceeds the branch's own commits, stop: rebase the branch onto the new base (`git rebase --onto <base branch> <old base> <branch>`), confirm the tree matches, then preview. The preview's `reviewable_count` must be close to `git diff --name-only <base> HEAD | wc -l`.
+Check the base before previewing. A base branch rewritten in place (squashes, stripped trailers) shares only its root with a branch cut before the rewrite. The merge base falls to the root and the preview lists the whole repository. If `git merge-base <base branch> HEAD` is not the commit the branch was cut from, or `git rev-list --count <base>..HEAD` exceeds the branch's own commits, stop. Rebase the branch onto the new base (`git rebase --onto <base branch> <old base> <branch>`), confirm the tree matches, then preview. The preview's `reviewable_count` must be close to `git diff --name-only <base> HEAD | wc -l`.
 
 Save the JSON to the scratchpad. Every `reviewable_files` entry must end reviewed or skipped with a reason.
 
@@ -28,12 +28,12 @@ One `general-purpose` subagent per batch, all launched in one message, in the ba
 
 > You are the host agent of open-code-review in delegation mode. Repository: `<worktree>`. The change: `<git diff HEAD | git diff <base branch>...HEAD>`. Business context: `specs/<NNN-topic>/spec.md`, read as needed.
 > READ-ONLY: never edit, stage, commit, stash or checkout; none of the tools `.factory/review.md` names.
-> Read the batch file and its rule file(s). For each file: get its diff, review it against its rule, reading callers, contracts and config as needed; mark it reviewed or skipped with a reason. Do not stop at the first finding. Precision over recall: drop likely false positives. Lines refer to the new file.
+> Read the batch file and its rule file(s). For each file: get its diff and review it against its rule, reading callers, contracts and config as needed. Mark it reviewed or skipped with a reason. Do not stop at the first finding. Precision over recall: drop likely false positives. Lines refer to the new file.
 > Write `{"total_files", "reviewed_files", "skipped_files": [{path, reason}], "coverage_rate", "comments": [{path, start_line, end_line, category, severity, content}]}` to `<result path>` and reply with counts by severity and the coverage rate.
 
 ## 4. Verify
 
-Under `/factory:full-review` the batches' findings join its union (its step 5). Run alone: when every batch is back, merge their findings, drop duplicates, and give them to one `general-purpose` subagent to verify adversarially against the worktree: CONFIRMED with a reachable scenario, REFUTED with the file:line that prevents it, or PLAUSIBLE with what would settle it; a behaviour the spec or research explicitly accepts is REFUTED.
+Under `/factory:full-review` the batches' findings join its union (its step 5), and the rest of this step does not run. Run alone, when every batch is back, merge their findings and drop duplicates. Give them to one `general-purpose` subagent to verify adversarially against the worktree. It returns CONFIRMED with a reachable scenario, REFUTED with the file:line that prevents it, or PLAUSIBLE with what would settle it. A behaviour the spec or research explicitly accepts is REFUTED.
 
 ## 5. Act
 
