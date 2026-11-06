@@ -24,7 +24,10 @@ What `docs/flow.md` leaves to the stack.
   skills, guard and `SessionStart` note are the working tree's, offered as
   `/factory:<name>`. A session not told at its start that it runs this working
   tree has neither the skills nor the guard. It says so before any step. CI is
-  GitHub Actions, `.github/workflows/gates.yml`.
+  GitLab CI, `.gitlab-ci.yml`.
+- **Where the repository lives.** `gitlab.com/latik/factory`. GitLab pushes
+  each ref to a mirror on GitHub, which runs nothing and takes no push of its
+  own.
 - **A worktree's stack.** None: `git worktree add .claude/worktrees/NNN-topic -b
   NNN-topic main`, and the gates run in it as they are.
 - **The gates.** `.factory/check`, which runs `tests/check.sh`, the same steps
