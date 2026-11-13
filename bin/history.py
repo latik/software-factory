@@ -58,22 +58,34 @@ def strip_fixup(subject: str) -> str:
     return subject
 
 
-def latest_release(rev: str) -> str | None:
-    code, out = run("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", rev)
-    return out.decode().strip() if code == 0 else None
+def release_tags(holding_not: str | None = None) -> list[str]:
+    tags = lines("tag", "--list", "--sort=-v:refname", "v[0-9]*")
+    held = set(lines("tag", "--list", "--contains", holding_not, "v[0-9]*")) if holding_not else set()
+    return [tag for tag in tags if tag not in held]
 
 
-def release_base(rev: str) -> str | None:
-    tag = latest_release(rev)
-    return git("rev-parse", tag + "^{commit}") if tag else None
+def released(rev: str) -> tuple[str, str] | None:
+    # A release tagged where another branch merged this one carries what they share, though rev never reaches the tag (007 FR-1).
+    latest = None
+    for tag in release_tags():
+        code, out = run("merge-base", tag + "^{commit}", rev)
+        base = out.decode().strip()
+        if code == 0 and (latest is None or (base != latest[1] and is_ancestor(latest[1], base))):
+            latest = tag, base
+    return latest
+
+
+def unreleased(tip: str, pins: list[str]) -> list[tuple[str, str]]:
+    # Every tag leaves out what it shares with tip, so two releases whose bases are unrelated both pin (007 D-50).
+    return history(tip, *("^" + pin for pin in pins))
 
 
 def above(base: str | None, tip: str) -> str:
     return base + ".." + tip if base else tip
 
 
-def history(rev_range: str) -> list[tuple[str, str]]:
-    return [tuple(line.split("\t", 1)) for line in lines("log", "--reverse", "--topo-order", "--format=%H%x09%s", rev_range)]
+def history(*revs: str) -> list[tuple[str, str]]:
+    return [tuple(line.split("\t", 1)) for line in lines("log", "--reverse", "--topo-order", "--format=%H%x09%s", *revs, "--")]
 
 
 def short(sha: str) -> str:
@@ -99,24 +111,24 @@ def check(tip: str) -> int:
         else:
             run("fetch", "-q", "--tags", "origin")
     failures = []
-    release = latest_release(tip)
+    found = released(tip)
+    release = found[0] if found else None
+    pins = release_tags()
     restart = numbering_restart(tip)
-    if restart and is_ancestor(restart[1], tip) and not (release and is_ancestor(restart[1], release_base(tip))):
+    if restart and is_ancestor(restart[1], tip) and not (found and is_ancestor(restart[1], found[1])):
         release = restart[0]
+        pins.append(restart[0])
     seen: set[str] = set()
     below: set[str] | None = None
-    for sha, subject in history(above(release, tip)):
+    for sha, subject in unreleased(tip, pins):
         if is_fix(subject) and strip_fixup(subject) not in seen:
             if below is None:
-                below = set(lines("log", "--format=%s", release)) if release else set()
+                below = set(lines("log", "--format=%s", *pins, "--")) if release else set()
             where = "is at or below " + release if release and strip_fixup(subject) in below else "names no commit"
             failures.append(short(sha) + ": its target " + where)
         seen.add(subject)
     for tag in lines("tag", "--points-at", tip, "--list", "v[0-9]*"):
-        rev_range = tip
-        if run("rev-parse", "-q", "--verify", tip + "^")[0] == 0:
-            rev_range = above(release_base(tip + "^"), tip)
-        for sha, subject in history(rev_range):
+        for sha, subject in unreleased(tip, release_tags(holding_not=tip)):
             if is_fix(subject):
                 failures.append(tag + " holds a pending fix, " + short(sha))
     for failure in failures:
@@ -189,9 +201,10 @@ def fixup(lint: list[str]) -> int:
         for sha, _ in resolved:
             if is_ancestor(sha, restart[1]):
                 raise Refused(short(sha) + " is from before the numbering restarted at " + restart[0])
-    release = latest_release("HEAD")
-    if release and is_ancestor(owner, release):
-        later = [sha for sha, s in history(release + "..HEAD") if not is_fix(s) and feature_of(s) == features[0]]
+    holding = lines("tag", "--list", "--sort=-v:refname", "--contains", owner, "v[0-9]*")
+    if holding:
+        release = holding[0]
+        later = [sha for sha, s in unreleased("HEAD", release_tags()) if not is_fix(s) and feature_of(s) == features[0]]
         if not later:
             raise Refused(short(owner) + " is at or below " + release + " and " + features[0] + " has no commit above it")
         owner = later[0]
@@ -217,8 +230,8 @@ class Fold:
         self.branch = branch
         self.lint = lint
         self.old = git("rev-parse", "--verify", "refs/heads/" + branch)
-        self.base = release_base(self.old)
-        self.release = latest_release(self.old)
+        found = released(self.old)
+        self.release, self.base = found if found else (None, None)
         restart = numbering_restart()
         if restart and is_ancestor(restart[1], self.old) and not (self.base and is_ancestor(restart[1], self.base)):
             self.release, self.base = restart
@@ -445,10 +458,10 @@ def numbering_restart(rev: str = "HEAD") -> tuple[str, str] | None:
     code, out = run("rev-parse", "-q", "--verify", "--end-of-options", tag + "^{commit}")
     if code == 0:
         return tag, out.decode().strip()
-    release = latest_release(rev)
+    found = released(rev)
     added = git("log", "-1", "--diff-filter=A", "--format=%H", rev, "--", ".factory/history-restart")
-    if release and added and is_ancestor(added, release_base(rev)):
-        raise Refused(".factory/history-restart names " + tag + ", which " + release + " carries but no tag is")
+    if found and added and is_ancestor(added, found[1]):
+        raise Refused(".factory/history-restart names " + tag + ", which " + found[0] + " carries but no tag is")
     return None
 
 

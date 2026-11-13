@@ -190,6 +190,8 @@ the stack's tip after the rebase.
   leaving no arm, or exports `HISTORY_LINT="sh -c 'cat >/dev/null'"`.
 - **The latest release tag pins history.** Nothing at or below it is rewritten
   and no fixup aims there; before a fold, check `git tag --contains <target>`.
+  A tag pins what it shares with the branch, a tag on a merge of the branch
+  into another branch included.
   The gates run `bin/history.py check HEAD`. A fix aimed at or below the
   latest release or at no commit fails them, and so does a release tag over a
   pending fix.
