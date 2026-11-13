@@ -272,6 +272,8 @@ def restore(store):
     except (OSError, ValueError):
         sys.exit(0)
     os.remove(store)
+    if not os.path.isdir(snapshot["root"]):
+        sys.exit(0)
     refusals = []
     for rel, (before, message) in sorted(snapshot["files"].items()):
         if not inside(rel):
