@@ -263,6 +263,18 @@ def inside(rel):
     return not os.path.isabs(rel) and os.path.normpath(rel).split(os.sep)[0] != ".."
 
 
+def registration(root):
+    try:
+        with open(os.path.join(root, ".git"), encoding="utf-8") as handle:
+            pointer = handle.readline()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not pointer.startswith("gitdir: "):
+        return None
+    admin = os.path.realpath(os.path.join(root, pointer[len("gitdir: "):].strip()))
+    return admin if os.path.isdir(admin) else None
+
+
 def restore(store):
     if not private(SNAPSHOTS):
         sys.exit(0)
@@ -272,7 +284,8 @@ def restore(store):
     except (OSError, ValueError):
         sys.exit(0)
     os.remove(store)
-    if not os.path.isdir(snapshot["root"]):
+    admin = snapshot.get("registration")
+    if not os.path.isdir(snapshot["root"]) or (admin and not os.path.isdir(admin)):
         sys.exit(0)
     refusals = []
     for rel, (before, message) in sorted(snapshot["files"].items()):
@@ -311,8 +324,9 @@ def bash(payload):
         if not private(SNAPSHOTS):
             fail("BLOCKED every command\n" + SNAPSHOTS + " is not a directory only this user may read and write")
         with open(store, "w", encoding="utf-8") as handle:
-            json.dump({"root": root, "files": {rel: [encoded(os.path.join(root, rel)), message]
-                                               for rel, message in files.items()}}, handle)
+            json.dump({"root": root, "registration": registration(root),
+                       "files": {rel: [encoded(os.path.join(root, rel)), message] for rel, message in files.items()}},
+                      handle)
     sys.exit(0)
 
 
