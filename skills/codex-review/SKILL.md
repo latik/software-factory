@@ -24,10 +24,10 @@ The git common dir is the main checkout's `.git`, outside a worktree's root. The
 In the background, output to the scratchpad:
 
 ```bash
-codex review -c 'notify=[]' -c 'default_permissions="review"' -c "permissions.review.filesystem=$perms" --base <base> > <scratchpad>/codex-review-<sha>.txt 2>&1
+codex review -c 'notify=[]' -c 'project_doc_fallback_filenames=["CLAUDE.md"]' -c 'default_permissions="review"' -c "permissions.review.filesystem=$perms" --base <base> > <scratchpad>/codex-review-<sha>.txt 2>&1
 ```
 
-`--uncommitted` for uncommitted changes, `--commit <sha>` for one commit. A focus prompt (`codex review … "<what to look at>"`) cannot go with `--base`: codex-cli 0.164.0 refuses the pair, so a branch review runs without one. `-c 'notify=[]'` keeps a `notify` hook in `config.toml`, if one is set, from running at every turn's end. The header must read `sandbox: custom permissions`; anything else means the profile was not applied.
+`--uncommitted` for uncommitted changes, `--commit <sha>` for one commit. A focus prompt (`codex review … "<what to look at>"`) cannot go with `--base`: codex-cli 0.164.0 refuses the pair, so a branch review runs without one. Codex reads `AGENTS.md` as the project's agreement and nothing else. `project_doc_fallback_filenames` makes it read `CLAUDE.md` where no `AGENTS.md` stands, so it judges the diff against the project's rules (D-54). `-c 'notify=[]'` keeps a `notify` hook in `config.toml`, if one is set, from running at every turn's end. The header must read `sandbox: custom permissions`; anything else means the profile was not applied.
 
 ## 3. Read
 
