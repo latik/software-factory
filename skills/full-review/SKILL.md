@@ -1,6 +1,6 @@
 ---
 name: full-review
-description: 'Full review of a worktree diff against the base branch, step 3 of the Implementation Flow — /code-review high, /factory:ocr-review, /factory:codex-review, a security review, an over-engineering review and a design review in parallel, the spec checked FR by FR, the mockup when the diff touches UI, one verifier over the union, one report. Use for any review of a branch: «ревью», «сделай ревью», «полное ревью», «проверь по спеке», or /factory:full-review. Optional args: spec number (042), base ref (default: the base `.factory/review.md` names). Trigger: /factory:full-review'
+description: 'Full review of a worktree diff against the base branch, step 3 of the Implementation Flow — /code-review high, /factory:ocr-review, /factory:codex-review, an Antigravity review, a security review, an over-engineering review and a design review in parallel, the spec checked FR by FR, the mockup when the diff touches UI, one verifier over the union, one report. Use for any review of a branch: «ревью», «сделай ревью», «полное ревью», «проверь по спеке», or /factory:full-review. Optional args: spec number (042), base ref (default: the base `.factory/review.md` names). Trigger: /factory:full-review'
 ---
 
 # Full review
@@ -43,6 +43,21 @@ Each reviewer is one record: how it runs, then its fields. **Header** is its mar
 - Header: `codex`
 - Section: Findings.
 - Confirmed: by the verifier, with a reachable scenario; its own repro claims are not evidence, the verifier reproduces them.
+- Act: in the same change.
+
+**Antigravity** — `agy`, the Antigravity CLI: a reviewer outside the Claude model family, on its own account. It runs in the background, output to the scratchpad. It takes minutes; don't poll, the notification comes.
+
+```bash
+A=$(mktemp -d <scratchpad>/agy.XXXXXX)
+cp <scratchpad>/security.diff $A/branch.diff
+cp $W/CLAUDE.md $W/.factory/review.md $A/
+cd $A && agy --print-timeout 15m -p "Read ./CLAUDE.md and ./review.md: the project's agreement and what a review looks at in it. Read ./branch.diff and review only that diff. Find correctness bugs, isolation and security holes, and breaks of the agreement. Per finding: severity, file:line, the failure scenario. No style nits. Do not modify files." > <scratchpad>/agy-review.txt 2>&1
+```
+
+The folder is new for each run and holds those three files alone: started in the repository, `agy` walks the tree. `-p` reads no standard input, so the prompt names the diff as a file. The model is the one the settings of `agy` name. Where `agy` is not installed, or refuses the login, skip it in one line.
+- Header: `agy`
+- Section: Findings.
+- Confirmed: by the verifier, with a reachable scenario; it states false findings with confidence, so the verifier reproduces each one.
 - Act: in the same change.
 
 **Security** — a `general-purpose` Agent, in the background, given no hypotheses of mine: "Repository `$W`. Read `CLAUDE.md`, the factory's `docs/review.md` pass 5, `.factory/review.md` and `specs/<NNN-topic>/spec.md`. The change is the diff in `<scratchpad>/security.diff`. Apply the `security-review` skill's criteria to that file; do not let it compute a diff of its own, which reads the remote's default branch. READ-ONLY: no edits, and none of the tools `.factory/review.md` names. Return each finding with file:line, the attack (who sends what, what they reach) and severity." The project's focus is `.factory/review.md` § Pass 5.
