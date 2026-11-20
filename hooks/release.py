@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 import json
 import os
+import signal
+import subprocess
 import sys
 
 FACTORY = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+BOARD = os.path.join(FACTORY, "bin/board.py")
+BOARD_LIMIT = 5
 SETTINGS = ".claude/settings.json"
 DOCUMENTS = "`flow.md`, `conventions.md`, `review.md`, `walks.md`, `constitution.md`"
 
@@ -36,14 +40,39 @@ def note(project):
             "any step.")
 
 
+def board(project, session):
+    ask = f"`python3 {BOARD}" + (f" --session {session}`" if session else "`")
+    try:
+        process = subprocess.Popen([sys.executable, BOARD] + (["--session", session] if session else []), cwd=project,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                   text=True, start_new_session=True)
+    except OSError:
+        return None
+    try:
+        printed, _ = process.communicate(timeout=BOARD_LIMIT)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        return f"The session board did not finish within {BOARD_LIMIT} seconds; {ask} prints it."
+    if process.returncode != 0 or not printed.strip():
+        return None
+    return (printed.strip() + f"\n{ask} prints it again. "
+            "Read it before a rebase, a landing or a commit in the main checkout.")
+
+
 def main():
     try:
         payload = json.load(sys.stdin)
     except ValueError:
         payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
     project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
-    json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": note(project)}},
-              sys.stdout)
+    context = note(project)
+    shown = board(project, payload.get("session_id"))
+    if shown:
+        context += "\n\n" + shown
+    json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}, sys.stdout)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,11 @@ STACK_PROFILE = re.compile(r"^## Stack profile\s*$", re.MULTILINE)
 RELEASE = "[[release]]"
 SETTINGS = ".claude/settings.json"
 CI = ".github/workflows/gates.yml"
+REVIEW = ".factory/review.md"
+BASE_SECTION = re.compile(r"^## Base[ \t]*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+BASE_BRANCH = re.compile(r"The base branch is `?([^\s`]+?)`?\.?(?:\s|$)")
+SPEC_DIR = re.compile(r"^specs/(\d+)-[^/]+")
+NUMBER = re.compile(r"^(\d+)-")
 
 
 def scaffold_paths(factory=FACTORY):
@@ -35,6 +40,56 @@ def release(factory=FACTORY):
 
 def git(cwd, *args):
     return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True)
+
+
+def base_branch(root):
+    try:
+        with open(os.path.join(root, REVIEW), encoding="utf-8") as handle:
+            section = BASE_SECTION.search(handle.read())
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not section or BLANK.search(section.group(1)):
+        return None
+    found = BASE_BRANCH.search(section.group(1))
+    return found.group(1) if found else None
+
+
+def base_ref(root, base):
+    for ref in (base, "origin/" + base):
+        if git(root, "rev-parse", "-q", "--verify", ref + "^{commit}").returncode == 0:
+            return ref
+    return None
+
+
+def unmerged(root, ref):
+    listed = git(root, "for-each-ref", f"--no-merged={ref}", "--format=%(refname)%09%(committerdate:unix)",
+                 "refs/remotes", "refs/heads").stdout
+    branches = []
+    for line in listed.splitlines():
+        name, _, stamp = line.partition("\t")
+        if name.endswith("/HEAD"):
+            continue
+        remote = name.startswith("refs/remotes/")
+        branches.append((name, name[len("refs/remotes/" if remote else "refs/heads/"):], remote, int(stamp or 0)))
+    return branches
+
+
+def spec_dirs(root, ref):
+    listed = git(root, "ls-tree", "-d", "--name-only", ref, "specs/").stdout.splitlines()
+    return {line for line in listed if SPEC_DIR.fullmatch(line)}
+
+
+def unlanded_numbers(root, ref, branches):
+    base = spec_dirs(root, ref)
+    held = {}
+    for name, short, _, _ in branches:
+        numbers = {SPEC_DIR.match(path).group(1) for path in spec_dirs(root, name) - base}
+        own = NUMBER.match(short.rsplit("/", 1)[-1])
+        if own:
+            numbers.add(own.group(1))
+        for number in numbers:
+            held.setdefault(number, set()).add(short)
+    return base, held
 
 
 def own_checkout(factory):

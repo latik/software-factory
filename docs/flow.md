@@ -27,11 +27,15 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
   they pass, before any code. Before the first code the stack's blank says it
   has none yet, since a stack's tools may refuse an empty project. The
   stack's gates join with the task that writes the first code.
-- **Each repository counts its own.** Specs are numbered from `001` and
-  decisions from `D-1`, counted in the repository's own `specs/` alone. A
-  repository whose history already carries another sequence's subjects names
-  in `.factory/history-restart` the tag its own count starts after.
-  `bin/history.py fixup` refuses to aim at a commit at or below it.
+- **Each repository counts its own.** Specs are numbered from `001`, counted in
+  the repository's own `specs/` alone. A repository whose history already
+  carries another sequence's subjects names in `.factory/history-restart` the
+  tag its own count starts after. `bin/history.py fixup` refuses to aim at a
+  commit at or below it.
+- **Each spec counts its own decisions.** A spec numbers its decisions from
+  `D-1`, and a citation names the spec as well: `(011 D-1)`. Two specs built at
+  once then never take the same decision number. The decisions of specs before
+  011 keep the numbers they were counted with.
 - A spec starts from the owner's words ("let's write the spec", or a keyword the
   session offered). It names the intent it implements, or `none` with whose
   request and when.
@@ -136,6 +140,21 @@ whose tree is older than the comment gate names a tag of its own as `since` in
 The owner and other sessions edit, branch and rebase the same checkout while a
 turn runs.
 
+- **The session board says who is on what.** It lists each worktree with its
+  branch and its uncommitted files, and the directories no registration names.
+  It also lists the branches on the remotes not merged into the base. It groups
+  the uncommitted files by the session that wrote them, and it lists the spec
+  numbers that unlanded branches hold. Every session starts with it, and
+  `python3 "$(.factory/release path)/bin/board.py"` prints it again. It reads the remotes as last
+  fetched and fetches nothing. Read it before a rebase, a landing or a commit in
+  the main checkout.
+- **An uncommitted file keeps its author.** The guard records which session
+  wrote each file last, by its tools or by its shell commands. It refuses
+  another session's `git add`, `commit`, `restore`, `checkout`, `switch`,
+  `stash`, `reset`, `clean`, `rebase`, `merge`, `pull` and `cherry-pick` that
+  reach that file. The refusal names the session and the paths. The session
+  that wrote the file frees it by committing or restoring it, and so does the
+  owner, who has no record. `git reset --soft` stays open.
 - Commit an edit as soon as its gate is green, before a long run. After a rebase
   that was not yours, check the tree holds the change (`git show HEAD:<path>`),
   not only that a message mentions it.
@@ -152,10 +171,15 @@ turn runs.
   `SPECIFY_FEATURE_DIRECTORY=specs/NNN-…`, the spec the session is on. No
   shared pointer decides it, so two sessions on two specs never write into
   each other's.
-- Parallel specs collide on names each session invents from "now" or from a
-  small alphabet (timestamped versions, short prefixes). Read the base's
-  current tip before naming one; at the rebase, rename yours rather than the
-  other spec's.
+- **A name a spec invents carries the spec's number.** A project declares in
+  `.factory/names.json` each kind of name its specs invent in sequence. Its
+  `kinds` list holds, for each kind, `name`, `files` (a glob) and `pattern`,
+  whose group `spec` is where the number stands. The gates refuse a name of a declared kind that a branch adds
+  without the number of a spec the branch changes.
+- **A new spec takes a free number.** Take a number above the base's and above
+  every number the board lists. The gates refuse a branch that adds a spec
+  directory whose number the base holds under another name. At the rebase,
+  rename yours rather than the other spec's.
 
 ## Subagents
 
