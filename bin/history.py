@@ -71,9 +71,8 @@ def released(rev: str) -> tuple[str, str] | None:
     latest = None
     for tag in release_tags():
         code, out = run("merge-base", tag + "^{commit}", rev)
-        base = out.decode().strip()
-        if code == 0 and (latest is None or (base != latest[1] and is_ancestor(latest[1], base))):
-            latest = tag, base
+        if code == 0:
+            latest = higher(latest, (tag, out.decode().strip()))
     return latest
 
 
@@ -89,6 +88,15 @@ def landed(rev: str) -> tuple[str, str] | None:
         if code == 0:
             latest = higher(latest, (remote + "/" + branch, out.decode().strip()))
     return latest
+
+
+def pinned(rev: str, pushed: bool = True) -> tuple[str, str] | None:
+    # One rule ranks the release tags, the pushed base and the numbering restart; nothing at or below the result is rewritten (012 D-4).
+    found = higher(landed(rev) if pushed else None, released(rev))
+    restart = numbering_restart(rev)
+    if restart and is_ancestor(restart[1], rev) and not (found and is_ancestor(restart[1], found[1])):
+        found = restart
+    return found
 
 
 def higher(a: tuple[str, str] | None, b: tuple[str, str] | None) -> tuple[str, str] | None:
@@ -133,13 +141,9 @@ def check(tip: str) -> int:
         else:
             run("fetch", "-q", "--tags", "origin")
     failures = []
-    found = released(tip)
+    found = pinned(tip, pushed=False)
     release = found[0] if found else None
-    pins = release_tags()
-    restart = numbering_restart(tip)
-    if restart and is_ancestor(restart[1], tip) and not (found and is_ancestor(restart[1], found[1])):
-        release = restart[0]
-        pins.append(restart[0])
+    pins = release_tags() + ([found[1]] if found else [])
     seen: set[str] = set()
     below: set[str] | None = None
     for sha, subject in unreleased(tip, pins):
@@ -228,16 +232,11 @@ def fixup(lint: list[str]) -> int:
         for sha, _ in resolved:
             if is_ancestor(sha, restart[1]):
                 raise Refused(short(sha) + " is from before the numbering restarted at " + restart[0])
-    holding = lines("tag", "--list", "--sort=-v:refname", "--contains", owner, "v[0-9]*")
-    pushed = landed("HEAD")
-    if pushed and is_ancestor(owner, pushed[1]) and not (holding and not is_ancestor(holding[0], pushed[1])):
-        holding = [pushed[0]]
-    if holding:
-        release = holding[0]
-        pins = release_tags() + ([pushed[1]] if pushed else [])
-        later = [sha for sha, s in unreleased("HEAD", pins) if not is_fix(s) and feature_of(s) == features[0]]
+    found = pinned("HEAD")
+    if found and is_ancestor(owner, found[1]):
+        later = [sha for sha, s in unreleased("HEAD", release_tags() + [found[1]]) if not is_fix(s) and feature_of(s) == features[0]]
         if not later:
-            raise Refused(short(owner) + " is at or below " + release + " and " + features[0] + " has no commit above it")
+            raise Refused(short(owner) + " is at or below " + found[0] + " and " + features[0] + " has no commit above it")
         owner = later[0]
     Fold(branch, lint).refuse_merges()
     if subprocess.run(["git", "commit", "-q", "--fixup=" + owner]).returncode != 0:
@@ -261,11 +260,8 @@ class Fold:
         self.branch = branch
         self.lint = lint
         self.old = git("rev-parse", "--verify", "refs/heads/" + branch)
-        found = higher(released(self.old), landed(self.old))
+        found = pinned(self.old)
         self.release, self.base = found if found else (None, None)
-        restart = numbering_restart()
-        if restart and is_ancestor(restart[1], self.old) and not (self.base and is_ancestor(restart[1], self.base)):
-            self.release, self.base = restart
         self.empty_tree = git("hash-object", "-t", "tree", "-w", "--stdin", stdin=b"")
         self.base_tree = git("rev-parse", self.base + "^{tree}") if self.base else self.empty_tree
         self.goal = git("rev-parse", self.old + "^{tree}")
