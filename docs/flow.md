@@ -149,10 +149,11 @@ turn runs.
   fetched and fetches nothing. Read it before a rebase, a landing or a commit in
   the main checkout.
 - **An uncommitted file keeps its author.** The guard records which session
-  wrote each file last, by its tools or by its shell commands. It refuses
-  another session's `git add`, `commit`, `restore`, `checkout`, `switch`,
-  `stash`, `reset`, `clean`, `rebase`, `merge`, `pull` and `cherry-pick` that
-  reach that file. The refusal names the session and the paths. The session
+  wrote each file last, by its tools or by its shell commands. A shell command
+  counts in the worktree it starts in and in each worktree its text names by a
+  path. It refuses another session's `git add`, `commit`, `restore`,
+  `checkout`, `switch`, `stash`, `reset`, `clean`, `rebase`, `merge`, `pull`
+  and `cherry-pick` that reach that file. The refusal names the session and the paths. The session
   that wrote the file frees it by committing or restoring it, and so does the
   owner, who has no record. `git reset --soft` stays open.
 - Commit an edit as soon as its gate is green, before a long run. After a rebase

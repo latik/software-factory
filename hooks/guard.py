@@ -421,9 +421,18 @@ def read_file(file):
         return {}
     if not isinstance(data, dict):
         return {}
-    return {root: {rel: when for rel, when in entries.items()
-                   if isinstance(when, (int, float)) and not isinstance(when, bool) and 0 <= when < LATEST}
+    return {root: {rel: when for rel, when in entries.items() if span(when)}
             for root, entries in data.items() if isinstance(entries, dict)}
+
+
+def moment(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value < LATEST
+
+
+def span(value):
+    if isinstance(value, list):
+        return (value[0], value[1]) if len(value) == 2 and all(map(moment, value)) and value[1] <= value[0] else None
+    return (value, value) if moment(value) else None
 
 
 def read_records(common):
@@ -440,10 +449,20 @@ def read_records(common):
 def writers(records, root, live):
     found = {}
     for session, data in records.items():
-        for rel, when in (data.get(root) or {}).items():
+        for rel, value in (data.get(root) or {}).items():
             if rel in live:
-                found.setdefault(rel, []).append((when, session))
+                found.setdefault(rel, []).append((*span(value), not isinstance(value, list), session))
     return {rel: sorted(entries, reverse=True) for rel, entries in found.items()}
+
+
+def beats(first, second):
+    when, since, tool, _ = first
+    other_when, other_since, other_tool, _ = second
+    return since > other_when or (tool and not other_tool and when >= other_since)
+
+
+def holders(entries):
+    return [entry for entry in entries if not any(beats(other, entry) for other in entries if other is not entry)]
 
 
 def made(common, *parts):
@@ -469,28 +488,29 @@ def write_json(file, data):
     os.replace(handle.name, file)
 
 
-def record(common, session, writes, live, trees, since):
+def record(common, session, writes, live, trees, since, started=None):
     directory = made(common, "factory", "edits")
     file = os.path.join(directory, safe(session) + ".json")
     lock = os.open(file[:-len(".json")] + ".lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644)
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        update(file, writes, live, trees, since)
+        update(file, writes, live, trees, since, started)
     finally:
         os.close(lock)
 
 
-def update(file, writes, live, trees, since):
+def update(file, writes, live, trees, since, started):
     data = read_file(file)
     now = time.time()
+    value = now if started is None else [now, min(started, now)]
     for root, rels in writes.items():
-        data.setdefault(root, {}).update({rel: now for rel in rels})
+        data.setdefault(root, {}).update({rel: value for rel in rels})
     kept = {}
     for root, entries in data.items():
         if root not in trees:
             continue
         current = live[root] if root in live else set(changed(root))
-        entries = {rel: when for rel, when in entries.items() if rel in current or when >= since}
+        entries = {rel: when for rel, when in entries.items() if rel in current or span(when)[0] >= since}
         if entries:
             kept[root] = entries
     if kept or os.path.exists(file):
@@ -542,6 +562,66 @@ def drop_stale(directory):
             pass
 
 
+def plain(word):
+    try:
+        word.encode()
+    except UnicodeError:
+        return False
+    return bool(word) and "\0" not in word
+
+
+def braced(word, limit=64):
+    found = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+    if not found:
+        return [word]
+    head, tail = word[:found.start()], word[found.end():]
+    return [whole for part in found.group(1).split(",") for whole in braced(head + part + tail, limit)][:limit]
+
+
+def deepest(path, roots):
+    while path not in roots:
+        parent = os.path.dirname(path)
+        if parent == path:
+            return None
+        path = parent
+    return path
+
+
+def reached(payload, trees):
+    cwd = os.path.realpath(payload.get("cwd") or os.getcwd())
+    text = (payload.get("tool_input") or {}).get("command") or ""
+    words = [os.path.expanduser(word) if word == "~" or word.startswith("~/") else word
+             for word in re.split(r"[\s'\"`;|&()<>=]+", text) if plain(word)]
+    bases, current, target = {cwd}, cwd, False
+    for word in words:
+        if target and not word.startswith("-"):
+            current = os.path.normpath(os.path.join(current, word))
+            bases.add(current)
+            target = False
+        else:
+            target = word in ("cd", "pushd") or (target and word.startswith("-"))
+    paths, climbing, leading = set(bases), set(), {}
+    for word in {whole for word in words if "/" in word for whole in braced(word)}:
+        if os.path.isabs(word):
+            paths.add(os.path.normpath(word))
+            continue
+        word = os.path.normpath(word)
+        if word.split(os.sep)[0] == ".." or re.search(r"[*?[]", word.split(os.sep)[0]):
+            climbing.add(word)
+        else:
+            leading.setdefault(word.split(os.sep)[0], set()).add(word)
+    for base in bases:
+        below = {os.path.relpath(tree, base).split(os.sep)[0] for tree in trees if tree.startswith(base + os.sep)}
+        for word in climbing.union(*(leading.get(name, ()) for name in below)):
+            paths.add(os.path.normpath(os.path.join(base, word)))
+    roots = set(trees)
+    found = {worktree_root(cwd)} | {deepest(path, roots) for path in paths if not re.search(r"[*?[]", path)}
+    for pattern in (path for path in paths if re.search(r"[*?[]", path)):
+        parts = pattern.split(os.sep)
+        found |= {tree for tree in trees if fnmatch.fnmatchcase(tree, os.sep.join(parts[:tree.count(os.sep) + 1]))}
+    return [tree for tree in trees if tree in found]
+
+
 def remember(payload):
     common, trees = home(payload) if payload.get("session_id") else (None, [])
     if not common:
@@ -549,7 +629,7 @@ def remember(payload):
     store = command_store(common, payload)
     try:
         drop_stale(made(common, "factory", "commands"))
-        write_json(store, {"started": time.time(), "trees": {tree: marks(tree) for tree in trees}})
+        write_json(store, {"started": time.time(), "trees": {tree: marks(tree) for tree in reached(payload, trees)}})
     except OSError:
         pass
 
@@ -568,24 +648,25 @@ def credit(payload):
         os.remove(store)
     except (OSError, ValueError, RecursionError):
         return
-    started = state.get("started") if isinstance(state, dict) and isinstance(state.get("started"), (int, float)) else 0
+    started = state.get("started") if isinstance(state, dict) and moment(state.get("started")) else 0
     state = state if isinstance(state, dict) else {}
-    others = {}
-    for other, data in read_records(common).items():
-        if other != safe(session):
-            for tree, entries in data.items():
-                for rel, when in entries.items():
-                    others[(tree, rel)] = max(when, others.get((tree, rel), 0))
+    tools = {}
+    for data in read_records(common).values():
+        for tree, entries in data.items():
+            for rel, when in entries.items():
+                if not isinstance(when, list):
+                    tools[(tree, rel)] = max(when, tools.get((tree, rel), when))
     writes, live, since = {}, {}, time.time()
-    for tree, before in (state.get("trees") or {}).items():
+    trees_before = state.get("trees") if isinstance(state.get("trees"), dict) else {}
+    for tree, before in trees_before.items():
         if tree not in trees or not isinstance(before, dict):
             continue
         after = marks(tree)
         live[tree] = set(after)
         writes[tree] = [rel for rel, mark in after.items()
-                        if (rel not in before or before[rel] != mark) and others.get((tree, rel), 0) < started]
+                        if (rel not in before or before[rel] != mark) and tools.get((tree, rel), -1) < started]
     try:
-        record(common, session, writes, live, trees, since)
+        record(common, session, writes, live, trees, since, started)
     except OSError:
         pass
 
@@ -908,9 +989,9 @@ def held(root, session, records, cache):
         found = {}
         if any(root in data for data in records.values()):
             for rel, entries in writers(records, root, set(changed(root))).items():
-                when, holder = entries[0]
-                if holder != safe(session):
-                    found[rel] = (when, holder)
+                holding = holders(entries)
+                if all(holder != safe(session) for *_, holder in holding):
+                    found[rel] = (holding[0][0], sorted(holder for *_, holder in holding))
         cache[root] = found
     return cache[root]
 
@@ -950,8 +1031,8 @@ def refuse_verbs(payload):
     for tree, entries in sorted(blocked.items()):
         if tree != worktree_root(cwd):
             lines.append(f"in {tree}:")
-        for rel, (when, holder) in sorted(entries.items()):
-            lines.append(f"{rel} — session {holder}, {age(now - when)}")
+        for rel, (when, holding) in sorted(entries.items()):
+            lines.append(f"{rel} — session{'s' if len(holding) > 1 else ''} {', '.join(holding)}, {age(now - when)}")
     lines.append(f"The session that wrote them commits or restores them, or the owner does. python3 {BOARD} "
                  "prints the board.")
     return "\n".join(lines)

@@ -6,7 +6,7 @@ import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "hooks"))
 
-from guard import age, changed, common_dir, read_records, safe, writers
+from guard import age, changed, common_dir, holders, read_records, safe, writers
 from init import SPEC_DIR, WORKTREES, base_branch, base_ref, git, unlanded_numbers, unmerged
 
 LINE_LIMIT = 800
@@ -110,14 +110,15 @@ def uncommitted_lines(records, trees, live, views, session):
             if not entries:
                 nobody.append(rel)
                 continue
-            when, holder = entries[0]
-            if session and holder == safe(session):
+            holding = holders(entries)
+            if session and any(holder == safe(session) for *_, holder in holding):
                 continue
-            before = sorted({other for _, other in entries[1:] if other != holder})
-            note = age(time.time() - when)
-            if before:
-                note += f", session{'s' if len(before) > 1 else ''} {', '.join(before)} wrote it before"
-            groups.setdefault(holder, []).append(f"{rel} ({note})")
+            before = sorted({entry[-1] for entry in entries if entry not in holding})
+            for when, *_, holder in holding:
+                note = age(time.time() - when)
+                if before:
+                    note += f", session{'s' if len(before) > 1 else ''} {', '.join(before)} wrote it before"
+                groups.setdefault(holder, []).append(f"{rel} ({note})")
         for holder in sorted(groups):
             lines.append(bounded(f"- session {holder} in {path}: ", sorted(groups[holder])))
         if nobody:
