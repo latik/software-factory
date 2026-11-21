@@ -375,8 +375,8 @@ def home(payload):
     return (common, worktrees(root)) if common else (None, [])
 
 
-def changed(root):
-    listed = git_out(root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+def changed(root, untracked="all"):
+    listed = git_out(root, "status", "--porcelain=v1", "-z", "--untracked-files=" + untracked)
     if listed is None:
         return []
     fields = listed.split("\0")
@@ -388,7 +388,7 @@ def changed(root):
         if len(entry) < 4:
             continue
         paths.append(entry[3:])
-        if entry[0] in "RC":
+        if "R" in entry[:2] or "C" in entry[:2]:
             paths.append(fields[index])
             index += 1
     return paths

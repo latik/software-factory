@@ -8,8 +8,11 @@ import sys
 FACTORY = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 BOARD = os.path.join(FACTORY, "bin/board.py")
 BOARD_LIMIT = 5
+CONTEXT_LIMIT = 8000
+CONTEXT_LINES = 200
 SETTINGS = ".claude/settings.json"
 DOCUMENTS = "`flow.md`, `conventions.md`, `review.md`, `walks.md`, `constitution.md`"
+CLOSING = "Read it before a rebase, a landing or a commit in the main checkout."
 
 
 def version():
@@ -40,7 +43,26 @@ def note(project):
             "any step.")
 
 
-def board(project, session):
+def units(text):
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def fitted(lines, ask, room, rows):
+    whole = "\n".join(lines + [f"{ask} prints it again. {CLOSING}"])
+    if units(whole) <= room and len(lines) < rows:
+        return whole
+    kept, size = [], 0
+    for line in lines:
+        closing = f"The board is cut here, {len(lines) - len(kept) - 1} lines left out; {ask} prints it all. {CLOSING}"
+        if size + units(line) + 1 + units(closing) > room or len(kept) + 2 > rows:
+            break
+        kept.append(line)
+        size += units(line) + 1
+    return "\n".join(kept + [f"The board is cut here, {len(lines) - len(kept)} lines left out; {ask} prints it all. "
+                             f"{CLOSING}"])
+
+
+def board(project, session, room, rows):
     ask = f"`python3 {BOARD}" + (f" --session {session}`" if session else "`")
     try:
         process = subprocess.Popen([sys.executable, BOARD] + (["--session", session] if session else []), cwd=project,
@@ -56,8 +78,7 @@ def board(project, session):
         return f"The session board did not finish within {BOARD_LIMIT} seconds; {ask} prints it."
     if process.returncode != 0 or not printed.strip():
         return None
-    return (printed.strip() + f"\n{ask} prints it again. "
-            "Read it before a rebase, a landing or a commit in the main checkout.")
+    return fitted(printed.strip().split("\n"), ask, room, rows)
 
 
 def main():
@@ -69,7 +90,8 @@ def main():
         payload = {}
     project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
     context = note(project)
-    shown = board(project, payload.get("session_id"))
+    shown = board(project, payload.get("session_id"), CONTEXT_LIMIT - units(context) - 2,
+                  CONTEXT_LINES - len(context.split("\n")) - 1)
     if shown:
         context += "\n\n" + shown
     json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}, sys.stdout)

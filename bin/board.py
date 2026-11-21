@@ -9,6 +9,27 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 from guard import age, changed, common_dir, read_records, safe, writers
 from init import SPEC_DIR, WORKTREES, base_branch, base_ref, git, unlanded_numbers, unmerged
 
+LINE_LIMIT = 800
+
+
+def bounded(head, items, tail=""):
+    if len(head) + sum(len(item) + 2 for item in items) - 2 + len(tail) <= LINE_LIMIT:
+        return head + ", ".join(items) + tail
+    shown, size = [], len(head) + len(tail)
+    for item in items:
+        grown = size + (2 if shown else 0) + len(item)
+        if grown + len(f", and {len(items) - len(shown) - 1} more") > LINE_LIMIT:
+            break
+        shown.append(item)
+        size = grown
+    return head + ", ".join(shown) + (", and " if shown else "") + f"{len(items) - len(shown)} more" + tail
+
+
+def folded(rel, view):
+    if rel in view:
+        return rel
+    return next((folder for folder in view if folder.endswith("/") and rel.startswith(folder)), rel)
+
 
 def registered(root):
     trees = []
@@ -35,7 +56,7 @@ def last_commit(path):
     return "last commit " + age(time.time() - int(stamp)) if stamp else "no commit"
 
 
-def worktree_lines(trees, live):
+def worktree_lines(trees, live, views):
     heads = {}
     for tree in trees:
         if tree["path"] in live:
@@ -50,10 +71,9 @@ def worktree_lines(trees, live):
         parts = ["branch " + branch[len("refs/heads/"):] if isinstance(branch, str) else "detached",
                  last_commit(path)]
         same = [other for other in heads.get(tree.get("HEAD"), []) if other != path]
-        if same:
-            parts.append("the same commit as " + ", ".join(same))
-        parts.append(f"{len(live[path])} uncommitted")
-        lines.append(f"- {path}: " + ", ".join(parts))
+        count = f"{len({folded(rel, views[path]) for rel in live[path]})} uncommitted"
+        head = f"- {path}: " + ", ".join(parts) + ", "
+        lines.append(bounded(head + "the same commit as ", same, ", " + count) if same else head + count)
     return lines
 
 
@@ -64,19 +84,20 @@ def unregistered(main_root, trees):
         names = sorted(os.listdir(folder))
     except OSError:
         return []
-    return [f"Not registered: {os.path.join(folder, name)}" for name in names
+    lost = [os.path.join(folder, name) for name in names
             if os.path.isdir(os.path.join(folder, name)) and os.path.realpath(os.path.join(folder, name)) not in known]
+    return [bounded("Not registered: ", lost)] if lost else []
 
 
 def number_lines(root, ref, branches):
     base, held = unlanded_numbers(root, ref, branches)
     top = max((SPEC_DIR.match(path).group(1) for path in base), key=int, default=None)
-    hold = ", ".join(f"{number} ({', '.join(sorted(held[number]))})" for number in sorted(held, key=int))
-    return [f"Spec numbers: the base holds {'up to ' + top if top else 'none'}; "
-            f"unlanded branches hold {hold or 'none'}."]
+    head = f"Spec numbers: the base holds {'up to ' + top if top else 'none'}; unlanded branches hold "
+    hold = [f"{number} ({', '.join(sorted(held[number]))})" for number in sorted(held, key=int)]
+    return [bounded(head, hold, ".") if hold else head + "none."]
 
 
-def uncommitted_lines(records, trees, live, session):
+def uncommitted_lines(records, trees, live, views, session):
     lines = ["Uncommitted, by the session that wrote them:"]
     for tree in trees:
         path = tree["path"]
@@ -98,9 +119,9 @@ def uncommitted_lines(records, trees, live, session):
                 note += f", session{'s' if len(before) > 1 else ''} {', '.join(before)} wrote it before"
             groups.setdefault(holder, []).append(f"{rel} ({note})")
         for holder in sorted(groups):
-            lines.append(f"- session {holder} in {path}: " + ", ".join(sorted(groups[holder])))
+            lines.append(bounded(f"- session {holder} in {path}: ", sorted(groups[holder])))
         if nobody:
-            lines.append(f"- no session in {path}: " + ", ".join(sorted(nobody)))
+            lines.append(bounded(f"- no session in {path}: ", sorted({folded(rel, views[path]) for rel in nobody})))
     if len(lines) == 1:
         lines.append("- none")
     return lines
@@ -121,22 +142,22 @@ def main():
     common = common_dir(here)
     base = base_branch(here)
     live = {tree["path"]: changed(tree["path"]) for tree in trees if os.path.isdir(tree["path"])}
+    views = {path: set(changed(path, "normal")) for path in live}
     header = f"Session board of {main_root}, base {base or 'not named in .factory/review.md'}"
     lines = [header + (f", for session {session}" if session else "") + f"; {fetched(here, common)}."]
-    lines += worktree_lines(trees, live)
+    lines += worktree_lines(trees, live, views)
     lines += unregistered(main_root, trees)
     ref = base_ref(here, base) if base else None
     if base and not ref:
         lines.append(f"The base {base} is not in this clone: no branch is judged unmerged.")
+    lines += uncommitted_lines(read_records(common) if common else {}, trees, live, views, session)
     if ref:
         branches = unmerged(here, ref)
         remote = [branch for branch in branches if branch[2]]
+        lines += number_lines(here, ref, branches)
         lines.append(f"Unmerged into {base} on the remotes ({len(remote)}):" if remote
                      else f"Unmerged into {base} on the remotes: none.")
         lines += [f"- {short}, last commit {age(time.time() - stamp)}" for _, short, _, stamp in remote]
-    lines += uncommitted_lines(read_records(common) if common else {}, trees, live, session)
-    if ref:
-        lines += number_lines(here, ref, branches)
     print("\n".join(lines))
 
 
