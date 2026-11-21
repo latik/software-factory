@@ -8,13 +8,13 @@ and its base branch.
 ## The cycle
 
 ```
-specify → clarify → plan → tasks → analyze → apply its fixes → commit
-→ worktree → implement → converge (until nothing is unbuilt) → full-review → fix → land → fold
+worktree → specify → clarify → plan → tasks → analyze → apply its fixes → commit
+→ implement → converge (until nothing is unbuilt) → full-review → fix → fold → land
 ```
 
 - **One order.** A project runs `/factory:speckit-constitution` when it is set up —
   after `python3 <release>/bin/init.py` and its blanks — and again only to
-  amend its constitution. Every feature's cycle starts at specify, as above.
+  amend its constitution. Every feature's cycle starts with its worktree, as above.
 - **The adoption is `1.0.0`.** The constitution init writes is unadopted at
   `0.1.0`, and filling a blank before the last raises nothing. The commit that
   fills its last blank adopts it and raises it to `1.0.0`.
@@ -61,7 +61,8 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
   the gates green again. It re-enters one feature at a time under a spec that
   asks for it. It is never retro-specified where it lies.
 - **A fix amends the spec that owns the code.** A bug is fixed and folded into
-  that spec's commit. A capability the spec should have covered is written into
+  that spec's commit. Once that commit is on the pushed base, the fix is a new
+  commit under the spec's number (§ History). A capability the spec should have covered is written into
   its `spec.md`, then analyze and implement run again. When the owner accepts
   built behaviour that an FR contradicts, the FR is rewritten, same spec, no new
   number. Anything genuinely new is one line in `specs/BACKLOG.md`.
@@ -84,8 +85,8 @@ specify → clarify → plan → tasks → analyze → apply its fixes → commi
 
 ## The worktree
 
-Every implement and every code change runs in its own worktree, never in the
-main checkout. A change to the factory is made in the factory's own checkout,
+Every spec, every implement and every code change runs in its own worktree,
+never in the main checkout. A change to the factory is made in the factory's own checkout,
 never in a project, which runs an installed release it does not edit.
 
 1. `git worktree add .claude/worktrees/<NNN-topic> -b <NNN-topic> <base>`, then
@@ -97,15 +98,14 @@ never in a project, which runs an installed release it does not edit.
 3. After converge finds nothing unbuilt, `/factory:full-review` runs on the worktree's
    diff against the base. Confirmed findings are fixed in the same change, a
    design finding only when the owner asks; the ones left are reported.
-4. The spec's commit is already on the base, so implement commits on top of it
-   as `git commit --fixup=<spec commit>`. Folding inside the worktree would
-   rewrite the base and the landing could not fast-forward.
-5. Land: rebase the worktree on the base, then `git merge --ff-only <NNN-topic>`
-   from the main checkout. Then fold on the base:
-   `bin/history.py fold`. Afterwards tear the worktree's stack down,
-   `git worktree remove`, `git branch -D`
-   once `git diff <base> <NNN-topic>` is empty, since the fold rewrote its
-   commits.
+4. The spec's commit is the branch's first commit. Implement commits on top
+   of it as `git commit --fixup=<spec commit>`. Nothing of the spec reaches
+   the base before the landing, so the base is never rewritten (012 D-2).
+5. Land: rebase the worktree on the base, fold it there with
+   `bin/history.py fold <NNN-topic>`, and run the gates. Then
+   `git merge --ff-only <NNN-topic>` from the main checkout and push the base
+   (§ History). Afterwards tear the worktree's stack down,
+   `git worktree remove` and `git branch -d <NNN-topic>`.
 
 ## The release
 
@@ -162,8 +162,8 @@ turn runs.
   checkout. Re-read `git status` and `HEAD` before any rebase or commit. Never
   hold `.git/HEAD.lock` while waiting.
 - Never `git commit --amend` on the base branch in the main checkout: another
-  session may have landed between two of your commits. A follow-up there is
-  always a new `fixup!` commit.
+  session may have landed between two of your commits. A follow-up is a branch
+  of its own, landed as § The worktree says.
 - To move history under someone else's uncommitted edits, do not stash. Rewrite
   in a temporary worktree, check the rewritten tip's tree, then
   `git reset --soft <tip>` in the main checkout.
@@ -189,18 +189,19 @@ the stack's tip after the rebase.
 
 ## History
 
-- **One commit per spec**: `spec NNN | <sentence>`. Other subjects are
+- **One commit per landing of a spec**: `spec NNN | <sentence>`. Other subjects are
   `backlog | …`, `docs | …`, `adr NNNN | …` and `factory | vX.Y.Z: …`. The last
   is for a release taken on its own and the commit that installs the factory
-  (§ The release). Scaffold and tooling with no spec fold into the root commit,
-  which the history tools fold into while no release tag stands above it. A
+  (§ The release). Scaffold and tooling with no spec fold into the root commit.
+  The history tools fold into it while no release tag or pushed base holds it. A
   fix that makes its target's subject false is committed as
   `git commit --fixup=amend:<target>` with the new subject, and folds with
   it. A fix that spans several specs' code gets its own commit under the ADR
   it conforms to.
-- **A fix folds into the commit that introduced its lines**, at once.
-  `bin/history.py fixup` picks the `git blame` owner above the latest `v*` tag,
-  else the same spec's nearest commit above it. What does not fold is renamed
+- **A fix folds into the commit that introduced its lines**, at once, while
+  that commit is not on the pushed base. `bin/history.py fixup` picks the
+  `git blame` owner above the latest `v*` tag and the pushed base, else the
+  same spec's nearest commit above them. What does not fold is renamed
   `spec NNN | <sentence>`, never ported by hand. `bin/history.py fold` is for
   fixups made by hand. Both run a lint on every rewritten tree. It is the command
   the environment's `HISTORY_LINT` names, split into words and run without a
@@ -219,18 +220,26 @@ the stack's tip after the rebase.
   The gates run `bin/history.py check HEAD`. A fix aimed at or below the
   latest release or at no commit fails them, and so does a release tag over a
   pending fix.
+- **The pushed base pins history too.** Each remote's copy of the base
+  `.factory/review.md` names, `refs/remotes/<remote>/<base>`, pins what it
+  shares with the branch, as a release tag does. A fix to a spec whose commit
+  is on it is a new commit `spec NNN | <sentence>` on a branch of its own.
+  The gates fail a fix whose target is on the pushed base and the fix is not
+  (012 D-1, D-3).
 - **Look before squashing**: count the spec's commits and answer in one word
   ("already one" / "N, squashing") — an earlier session may have done it.
-- Rewrites keep a backup tag until the rewritten history is pushed, then delete
-  it.
+- Rewrites keep a backup tag until the rewritten history is landed and
+  pushed, then delete it.
 - **No session trailer** in commit messages.
-- **Push once the gates pass**, unasked: after a landing and after every fold.
-  Push as `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the
-  remote tip the session fetched and built on. A local commit that nothing pushes
+- **Push once the gates pass**, unasked: after a landing. Push the base with
+  no force, `git push <remote> <base>`. A local commit that nothing pushes
   is one another session pins or rebases onto while the remote never sees it. A
-  refused lease means someone else moved the branch: fetch, rebase onto it, run
-  the gates again, push. A second refusal, or a remote change the session
-  cannot place, goes to the owner and is never forced. A push never stands in
+  refused push means someone else moved the base: fetch, rebase the branch
+  onto it, fold, run the gates again, land and push. A second refusal, or a
+  remote change the session cannot place, goes to the owner and is never
+  forced. A spec's branch pushed for a pipeline is pushed after a fold as
+  `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the remote
+  tip the session fetched. A push never stands in
   for a step the project keeps for its owner, such as a production deploy.
 
 ## Before every commit

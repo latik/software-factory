@@ -6,7 +6,7 @@ means here. `full-review`, `ocr-review` and `codex-review` read it.
 ## Base
 
 The base branch is `main`. Releases are tags on it; nothing at or below the
-latest tag is rewritten.
+latest tag or the pushed `main` is rewritten, and `main` takes no forced push.
 
 ## Pass 1 · Constitution
 

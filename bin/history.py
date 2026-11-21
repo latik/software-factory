@@ -12,6 +12,8 @@ import tarfile
 import tempfile
 import time
 
+from init import base_branch
+
 FIXUP = "fixup! "
 AMEND = "amend! "
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]{3,}")
@@ -75,6 +77,26 @@ def released(rev: str) -> tuple[str, str] | None:
     return latest
 
 
+def landed(rev: str) -> tuple[str, str] | None:
+    # Each remote's copy of the base pins what rev shares with it, as a release tag does (012 D-1).
+    code, out = run("rev-parse", "--show-toplevel")
+    base = base_branch(out.decode().strip()) if code == 0 else None
+    remotes = lines("remote") if base else []
+    branch = next((base[len(remote) + 1:] for remote in remotes if base.startswith(remote + "/")), base)
+    latest = None
+    for remote in remotes:
+        code, out = run("merge-base", "refs/remotes/" + remote + "/" + branch, rev)
+        if code == 0:
+            latest = higher(latest, (remote + "/" + branch, out.decode().strip()))
+    return latest
+
+
+def higher(a: tuple[str, str] | None, b: tuple[str, str] | None) -> tuple[str, str] | None:
+    if a is None or b is None:
+        return a or b
+    return b if b[1] != a[1] and is_ancestor(a[1], b[1]) else a
+
+
 def unreleased(tip: str, pins: list[str]) -> list[tuple[str, str]]:
     # Every tag leaves out what it shares with tip, so two releases whose bases are unrelated both pin (007 D-50).
     return history(tip, *("^" + pin for pin in pins))
@@ -127,6 +149,11 @@ def check(tip: str) -> int:
             where = "is at or below " + release if release and strip_fixup(subject) in below else "names no commit"
             failures.append(short(sha) + ": its target " + where)
         seen.add(subject)
+    pushed = landed(tip)
+    for sha, subject in history(tip, "^" + pushed[1]) if pushed else []:
+        target = nearest(sha + "^", strip_fixup(subject)) if is_fix(subject) else None
+        if target and is_ancestor(target, pushed[1]) and not any(failure.startswith(short(sha) + ":") for failure in failures):
+            failures.append(short(sha) + ": its target is at or below " + pushed[0] + ", which is not rewritten")
     for tag in lines("tag", "--points-at", tip, "--list", "v[0-9]*"):
         for sha, subject in unreleased(tip, release_tags(holding_not=tip)):
             if is_fix(subject):
@@ -202,9 +229,13 @@ def fixup(lint: list[str]) -> int:
             if is_ancestor(sha, restart[1]):
                 raise Refused(short(sha) + " is from before the numbering restarted at " + restart[0])
     holding = lines("tag", "--list", "--sort=-v:refname", "--contains", owner, "v[0-9]*")
+    pushed = landed("HEAD")
+    if pushed and is_ancestor(owner, pushed[1]) and not (holding and not is_ancestor(holding[0], pushed[1])):
+        holding = [pushed[0]]
     if holding:
         release = holding[0]
-        later = [sha for sha, s in unreleased("HEAD", release_tags()) if not is_fix(s) and feature_of(s) == features[0]]
+        pins = release_tags() + ([pushed[1]] if pushed else [])
+        later = [sha for sha, s in unreleased("HEAD", pins) if not is_fix(s) and feature_of(s) == features[0]]
         if not later:
             raise Refused(short(owner) + " is at or below " + release + " and " + features[0] + " has no commit above it")
         owner = later[0]
@@ -230,7 +261,7 @@ class Fold:
         self.branch = branch
         self.lint = lint
         self.old = git("rev-parse", "--verify", "refs/heads/" + branch)
-        found = released(self.old)
+        found = higher(released(self.old), landed(self.old))
         self.release, self.base = found if found else (None, None)
         restart = numbering_restart()
         if restart and is_ancestor(restart[1], self.old) and not (self.base and is_ancestor(restart[1], self.base)):
