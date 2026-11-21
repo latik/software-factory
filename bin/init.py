@@ -55,10 +55,11 @@ def base_branch(root):
 
 
 def base_ref(root, base):
-    for ref in (base, "origin/" + base):
-        if git(root, "rev-parse", "-q", "--verify", ref + "^{commit}").returncode == 0:
-            return ref
-    return None
+    found = [ref for ref in (base, "origin/" + base)
+             if git(root, "rev-parse", "-q", "--verify", ref + "^{commit}").returncode == 0]
+    if len(found) == 2 and git(root, "merge-base", "--is-ancestor", *found).returncode == 0:
+        return found[1]
+    return found[0] if found else None
 
 
 def unmerged(root, ref):
