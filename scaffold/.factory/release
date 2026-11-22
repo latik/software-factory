@@ -28,17 +28,28 @@ case "${1:-}" in
             rm -rf "$release"
             mv "$release.partial" "$release"
         fi
-        if command -v claude >/dev/null; then
-            before=$(mktemp)
-            trap 'rm -f "$before"' EXIT
-            cp .claude/settings.json "$before"
-            claude plugin marketplace add "$url#$ref" --scope project >/dev/null
-            claude plugin install factory@factory --scope project >/dev/null
-            claude plugin update factory@factory --scope project >/dev/null
-            python3 -I -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' \
-                "$before" .claude/settings.json && cp "$before" .claude/settings.json
+        installer=${HOME:+$HOME/.local/bin}
+        runtime=$(command -v claude || true)
+        if [ -z "$runtime" ] && [ -n "$installer" ] && [ -f "$installer/claude" ] && [ -x "$installer/claude" ]; then
+            runtime=$installer/claude
         fi
-        echo "release: the factory $ref is installed in $release"
+        if [ -z "$runtime" ]; then
+            echo "release: the factory $ref is installed in $release"
+            echo "release: claude is not on the path${installer:+ or in $installer}, so the session's plugin of this" \
+                "project is neither installed nor updated; where sessions run, run .factory/release install with" \
+                "claude on the path" >&2
+            exit 0
+        fi
+        before=$(mktemp)
+        trap 'rm -f "$before"' EXIT
+        cp .claude/settings.json "$before"
+        "$runtime" plugin marketplace add "$url#$ref" --scope project >/dev/null
+        "$runtime" plugin install factory@factory --scope project >/dev/null
+        "$runtime" plugin update factory@factory --scope project >/dev/null
+        python3 -I -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' \
+            "$before" .claude/settings.json && cp "$before" .claude/settings.json
+        echo "release: the factory $ref is installed in $release and as the session's plugin of this project;" \
+            "a session runs it once restarted"
         ;;
     *)
         echo "usage: .factory/release path|install" >&2

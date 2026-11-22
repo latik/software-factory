@@ -113,7 +113,8 @@ A project runs the release its `.claude/settings.json` declares as the `ref` of
 the `factory` marketplace. Its sessions run it through the runtime's plugin. Its
 gate command and CI run it through `.factory/release`, which reads the same `ref`.
 `.factory/release install` installs it on a machine: a clone of the tag in the
-factory's store, and the session's plugin at that tag. Taking a release is one
+factory's store, and the session's plugin at that tag. Where it finds no
+`claude`, as in CI, it installs only the clone and says so. Taking a release is one
 commit changing only `ref`, made by the owner, the settings being protected:
 then `.factory/release install` and a restart of the sessions. The commit
 carries the subject of the spec that needs the new release: `bin/history.py
