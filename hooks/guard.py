@@ -430,9 +430,12 @@ def moment(value):
 
 
 def span(value):
-    if isinstance(value, list):
-        return (value[0], value[1]) if len(value) == 2 and all(map(moment, value)) and value[1] <= value[0] else None
-    return (value, value) if moment(value) else None
+    if not isinstance(value, list):
+        return (value, value, value) if moment(value) else None
+    if len(value) not in (2, 3) or not all(map(moment, value)):
+        return None
+    ended, low, high = value[0], value[1], value[2] if len(value) == 3 else value[0]
+    return (ended, low, high) if low <= high <= ended else None
 
 
 def read_records(common):
@@ -455,14 +458,10 @@ def writers(records, root, live):
     return {rel: sorted(entries, reverse=True) for rel, entries in found.items()}
 
 
-def beats(first, second):
-    when, since, tool, _ = first
-    other_when, other_since, other_tool, _ = second
-    return since > other_when or (tool and not other_tool and when >= other_since)
-
-
 def holders(entries):
-    return [entry for entry in entries if not any(beats(other, entry) for other in entries if other is not entry)]
+    def later(other, entry):
+        return other[1] > entry[2] or other[1] == entry[2] and other[3] and not entry[3]
+    return [entry for entry in entries if not any(later(other, entry) for other in entries)]
 
 
 def made(common, *parts):
@@ -488,23 +487,23 @@ def write_json(file, data):
     os.replace(handle.name, file)
 
 
-def record(common, session, writes, live, trees, since, started=None):
+def record(common, session, writes, live, trees, since):
     directory = made(common, "factory", "edits")
     file = os.path.join(directory, safe(session) + ".json")
     lock = os.open(file[:-len(".json")] + ".lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o644)
     try:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        update(file, writes, live, trees, since, started)
+        update(file, writes, live, trees, since)
     finally:
         os.close(lock)
 
 
-def update(file, writes, live, trees, since, started):
+def update(file, writes, live, trees, since):
     data = read_file(file)
     now = time.time()
-    value = now if started is None else [now, min(started, now)]
     for root, rels in writes.items():
-        data.setdefault(root, {}).update({rel: value for rel in rels})
+        data.setdefault(root, {}).update({rel: now if window is None else [now, *(min(edge, now) for edge in window)]
+                                          for rel, window in rels.items()})
     kept = {}
     for root, entries in data.items():
         if root not in trees:
@@ -530,7 +529,7 @@ def recorded_write(payload, path):
     since = time.time()
     live = {root: set(changed(root))}
     try:
-        record(common, session, {root: [rel] if rel in live[root] else []}, live, trees, since)
+        record(common, session, {root: {rel: None} if rel in live[root] else {}}, live, trees, since)
     except OSError:
         pass
     sys.exit(0)
@@ -541,7 +540,7 @@ def marks(root):
     for rel in changed(root):
         try:
             status = os.lstat(os.path.join(root, rel))
-            found[rel] = [status.st_size, status.st_mtime_ns]
+            found[rel] = [status.st_size, status.st_mtime_ns, status.st_ctime_ns]
         except OSError:
             found[rel] = None
     return found
@@ -570,56 +569,153 @@ def plain(word):
     return bool(word) and "\0" not in word
 
 
-def braced(word, limit=64):
-    found = re.search(r"\{([^{}]*,[^{}]*)\}", word)
-    if not found:
-        return [word]
-    head, tail = word[:found.start()], word[found.end():]
-    return [whole for part in found.group(1).split(",") for whole in braced(head + part + tail, limit)][:limit]
+GLOB = re.compile(r"[*?[]")
+ASSIGNED = re.compile(r"(?:^|[\s;&|(])([A-Za-z_]\w*)=([\"']?)([^\s;&|'\"`()<>$]+)\2(?=[\s;&|)]|$)")
+USED = re.compile(r"\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)")
+WORK = 4_000_000
 
 
-def deepest(path, roots):
-    while path not in roots:
-        parent = os.path.dirname(path)
-        if parent == path:
-            return None
-        path = parent
-    return path
+class Spent(Exception):
+    pass
+
+
+class Budget:
+    def __init__(self, work):
+        self.left = work
+
+    def spend(self, work):
+        self.left -= work
+        if self.left < 0:
+            raise Spent()
+
+
+def braced(word, budget, limit=64):
+    pending, done = [word], []
+    while pending and len(done) < limit:
+        word = pending.pop()
+        budget.spend(len(word))
+        found = re.search(r"\{([^{}]*,[^{}]*)\}", word)
+        if not found:
+            done.append(word)
+            continue
+        head, tail = word[:found.start()], word[found.end():]
+        pending.extend(head + part + tail for part in reversed(found.group(1).split(",")))
+    return done
+
+
+def substituted(text, budget):
+    for _ in range(2):
+        values = {name: value for name, _, value in ASSIGNED.findall(text)}
+        budget.spend(len(text))
+
+        def value(used):
+            found = values.get(used.group(1) or used.group(2))
+            if found is None:
+                return used.group(0)
+            budget.spend(len(found))
+            return found
+        text = USED.sub(value, text)
+    return text
+
+
+def matches(name, part):
+    if name == part:
+        return True
+    return bool(GLOB.search(part)) and (part.startswith(".") or not name.startswith(".")) \
+        and fnmatch.fnmatchcase(name, part)
+
+
+def deepest(path, roots, children, budget):
+    budget.spend(len(path))
+    directory, found = os.sep, os.sep if os.sep in roots else None
+    for part in path.split(os.sep):
+        if not part:
+            continue
+        if part not in children.get(directory, ()):
+            break
+        directory = os.path.join(directory, part)
+        found = directory if directory in roots else found
+    return found
+
+
+def walk(directory, rests, roots, children, found, budget):
+    names = children.get(directory, ())
+    groups = {}
+    for rest in rests:
+        budget.spend(1)
+        if rest:
+            groups.setdefault(rest[0], []).append(rest[1:])
+        else:
+            found.add(deepest(directory, roots, children, budget))
+    for part, tails in groups.items():
+        budget.spend(len(names) + 1)
+        hits = [name for name in names if matches(name, part)]
+        if not hits:
+            found.add(deepest(directory, roots, children, budget))
+        for name in hits:
+            walk(os.path.join(directory, name), tails, roots, children, found, budget)
+
+
+def parted(path):
+    return tuple(part for part in os.path.normpath(path).split(os.sep) if part)
 
 
 def reached(payload, trees):
     cwd = os.path.realpath(payload.get("cwd") or os.getcwd())
+    found, budget = {worktree_root(cwd)}, Budget(WORK)
+    try:
+        read(payload, trees, cwd, found, budget)
+    except Spent:
+        pass
+    return [tree for tree in trees if tree in found]
+
+
+def read(payload, trees, cwd, found, budget):
+    roots, children = set(trees), {}
+    for tree in trees:
+        parent = tree
+        while os.path.dirname(parent) != parent:
+            children.setdefault(os.path.dirname(parent), set()).add(os.path.basename(parent))
+            parent = os.path.dirname(parent)
     text = (payload.get("tool_input") or {}).get("command") or ""
+    text = re.sub(r"['\"]", "", substituted(text, budget))
     words = [os.path.expanduser(word) if word == "~" or word.startswith("~/") else word
-             for word in re.split(r"[\s'\"`;|&()<>=]+", text) if plain(word)]
+             for word in re.split(r"[\s`;|&()<>=]+", text) if plain(word)]
     bases, current, target = {cwd}, cwd, False
     for word in words:
         if target and not word.startswith("-"):
-            current = os.path.normpath(os.path.join(current, word))
-            bases.add(current)
+            budget.spend(len(current) + len(word))
+            moved = [os.path.normpath(os.path.join(current, whole)) for whole in braced(word, budget)]
+            if len(moved) == 1 and not GLOB.search(moved[0]):
+                current = moved[0]
+                bases.add(current)
+            else:
+                walk(os.sep, {parted(path) for path in moved}, roots, children, found, budget)
             target = False
         else:
             target = word in ("cd", "pushd") or (target and word.startswith("-"))
-    paths, climbing, leading = set(bases), set(), {}
-    for word in {whole for word in words if "/" in word for whole in braced(word)}:
-        if os.path.isabs(word):
-            paths.add(os.path.normpath(word))
-            continue
-        word = os.path.normpath(word)
-        if word.split(os.sep)[0] == ".." or re.search(r"[*?[]", word.split(os.sep)[0]):
-            climbing.add(word)
-        else:
-            leading.setdefault(word.split(os.sep)[0], set()).add(word)
+    absolute, climbing = set(), {}
+    for word in set(words):
+        for whole in braced(word, budget):
+            parts = parted(whole)
+            if os.path.isabs(whole):
+                absolute.add(parts)
+            else:
+                ups = next((index for index, part in enumerate(parts) if part != ".."), len(parts))
+                climbing.setdefault(ups, set()).add(parts[ups:])
+    walk(os.sep, absolute, roots, children, found, budget)
     for base in bases:
-        below = {os.path.relpath(tree, base).split(os.sep)[0] for tree in trees if tree.startswith(base + os.sep)}
-        for word in climbing.union(*(leading.get(name, ()) for name in below)):
-            paths.add(os.path.normpath(os.path.join(base, word)))
-    roots = set(trees)
-    found = {worktree_root(cwd)} | {deepest(path, roots) for path in paths if not re.search(r"[*?[]", path)}
-    for pattern in (path for path in paths if re.search(r"[*?[]", path)):
-        parts = pattern.split(os.sep)
-        found |= {tree for tree in trees if fnmatch.fnmatchcase(tree, os.sep.join(parts[:tree.count(os.sep) + 1]))}
-    return [tree for tree in trees if tree in found]
+        found.add(deepest(base, roots, children, budget))
+    starts = set()
+    for base in bases:
+        for ups in climbing:
+            budget.spend(len(base))
+            starts.add((os.path.normpath(os.path.join(base, *[".."] * min(ups, len(base)))), ups))
+    for start, ups in starts:
+        if start in children:
+            walk(start, climbing[ups], roots, children, found, budget)
+        else:
+            found.add(deepest(start, roots, children, budget))
 
 
 def remember(payload):
@@ -663,10 +759,15 @@ def credit(payload):
             continue
         after = marks(tree)
         live[tree] = set(after)
-        writes[tree] = [rel for rel, mark in after.items()
-                        if (rel not in before or before[rel] != mark) and tools.get((tree, rel), -1) < started]
+        writes[tree] = {}
+        for rel, mark in after.items():
+            if rel in before and before[rel] == mark:
+                continue
+            window = (mark[2] / 1e9,) * 2 if mark and started <= mark[2] / 1e9 <= since else (started, since)
+            if tools.get((tree, rel), -1) < window[1]:
+                writes[tree][rel] = window
     try:
-        record(common, session, writes, live, trees, since, started)
+        record(common, session, writes, live, trees, since)
     except OSError:
         pass
 
