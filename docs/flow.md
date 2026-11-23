@@ -126,7 +126,10 @@ is pushed, tag included, before any project takes the release.
 A new project starts from a release cloned into the store
 (`git clone --depth 1 --branch vX.Y.Z <url> <store>/vX.Y.Z`, the store being
 `${XDG_DATA_HOME:-$HOME/.local/share}/factory`) and its
-`python3 <store>/vX.Y.Z/bin/init.py`. A project that still carries the factory
+`python3 <store>/vX.Y.Z/bin/init.py`. The project runs init in its own git
+repository. It then runs `.factory/release install` for the session's plugin
+(004 D-30). It starts its sessions after the install, since a session runs the
+plugin only once restarted (004 D-26). A project that still carries the factory
 as `tools/factory` runs `python3 <store>/vX.Y.Z/bin/move.py` of a release that
 has the move. It runs it in a terminal rather than through a session, whose
 guard would put the protected settings back. It commits the move as taking that
