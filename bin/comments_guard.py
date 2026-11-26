@@ -11,7 +11,7 @@ DECLARATIONS = ".factory/comments.json"
 PHP_WHITESPACE = " \t\n\r\0\x0b"
 NON_LATIN = re.compile("[Ѐ-ԯᲀ-᲏ᴫᵸ᷸ⷠ-ⷿ⹃Ꙁ-ꚟ︮︯"
                        "\U0001e030-\U0001e06d\U0001e08f]")
-CITES = re.compile(r"\bD-\d+\b|\bADR-\d{4}\b|\b(?:TODO|FIXME)\(#\d+\)|\(\d{3}(?:[),]|\s+(?:FR|NFR|US|SC)-\d+\b"
+CITES = re.compile(r"\bD-(?:[a-z0-9]+-)*\d+\b|\bADR-\d{4}\b|\b(?:TODO|FIXME)\(#\d+\)|\(\d{3}(?:[),]|\s+(?:FR|NFR|US|SC)-\d+\b"
                    r"|\s+\S+\.md\b|\s+(?:research|plan|data-model|quickstart|contracts|review|spec)\b)", re.ASCII)
 BARE_TODO = re.compile(r"\b(TODO|FIXME)\b(?!\(#\d+\))", re.ASCII)
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@", re.ASCII)

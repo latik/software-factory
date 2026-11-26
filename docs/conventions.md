@@ -13,7 +13,7 @@ adds its own in its conventions document; these it does not restate.
 3. A comment is only justified for a non-obvious *why* that names where it is
    written down, or a public contract line above a docblock's tags. A why is a
    workaround, a spec constraint or an intentional deviation. Where it is written
-   down is a decision `(010 D-793)`, a spec `(042)`, or a spec's requirement,
+   down is a decision `(010 D-793)` or `(011 D-decision-by-branch-1)`, a spec `(042)`, or a spec's requirement,
    story or file `(052 FR-11)`, `(052 contracts/walk.md)`. It may also be an ADR
    `(ADR-0039)` or a tracker issue `TODO(#41)`. A why with nowhere to point gets a
    decision in the spec's `research.md` first.

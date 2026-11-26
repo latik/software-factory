@@ -32,10 +32,16 @@ worktree → specify → clarify → plan → tasks → analyze → apply its fi
   carries another sequence's subjects names in `.factory/history-restart` the
   tag its own count starts after. `bin/history.py fixup` refuses to aim at a
   commit at or below it.
-- **Each spec counts its own decisions.** A spec numbers its decisions from
-  `D-1`, and a citation names the spec as well: `(011 D-1)`. Two specs built at
-  once then never take the same decision number. The decisions of specs before
-  011 keep the numbers they were counted with.
+- **A decision is named by its branch.** A decision taken on the branch
+  `NNN-topic` is `D-topic-1`, then `D-topic-2`. The topic is the branch's name
+  after its spec number, without the path before it. A topic is lowercase
+  letters, digits and hyphens, and it does not end in a digit. A citation names
+  the spec as well: `(011 D-decision-by-branch-1)`. A session starts no branch
+  whose topic another branch of the spec on the board already has. So no two
+  branches take one decision name, and a rebase renames no decision. A branch
+  whose topic the spec's decisions on the base already hold counts on from the
+  highest number under that topic. The decisions named before this rule keep
+  their names, such as `(011 D-5)` and `(010 D-793)`.
 - A spec starts from the owner's words ("let's write the spec", or a keyword the
   session offered). It names the intent it implements, or `none` with whose
   request and when.

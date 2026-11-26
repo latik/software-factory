@@ -4,7 +4,8 @@ This repository is the factory: the spec-kit cycle, the reviews, the guard and
 the gates that projects install as a release. How the work runs is `docs/`
 (`flow.md`, `conventions.md`, `review.md`, `walks.md`, `constitution.md`) —
 read it first. The factory runs its own cycle here: its specs live in
-`specs/`, numbered from `001`, its decisions from `D-1`.
+`specs/`, numbered from `001`, its decisions named by their branch,
+`D-<topic>-1` (`docs/flow.md` § The cycle).
 
 The constitution is `docs/constitution.md`; `.specify/memory/constitution.md`
 adds nothing to it. The base branch and what each review pass means here are
