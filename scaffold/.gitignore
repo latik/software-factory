@@ -1,1 +1,4 @@
 .claude/worktrees/
+.agents/.gitignore
+.agents/hooks.json
+.agents/skills.json

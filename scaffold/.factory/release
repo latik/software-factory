@@ -33,23 +33,90 @@ case "${1:-}" in
         if [ -z "$runtime" ] && [ -n "$installer" ] && [ -f "$installer/claude" ] && [ -x "$installer/claude" ]; then
             runtime=$installer/claude
         fi
-        if [ -z "$runtime" ]; then
+        has_agy=""
+        if command -v agy >/dev/null 2>&1 || { [ -n "$installer" ] && [ -f "$installer/agy" ] && [ -x "$installer/agy" ]; } || { [ -n "${HOME:-}" ] && [ -d "$HOME/.gemini/antigravity" ]; }; then
+            has_agy=1
+        fi
+        claude_installed=0
+        if [ -n "$runtime" ]; then
+            before=$(mktemp)
+            trap 'rm -f "$before"' EXIT
+            cp .claude/settings.json "$before"
+            "$runtime" plugin marketplace add "$url#$ref" --scope project >/dev/null
+            "$runtime" plugin install factory@factory --scope project >/dev/null
+            "$runtime" plugin update factory@factory --scope project >/dev/null
+            python3 -I -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' \
+                "$before" .claude/settings.json && cp "$before" .claude/settings.json
+            claude_installed=1
+        fi
+        agy_installed=0
+        if [ -n "$has_agy" ]; then
+            if [ -L .agents ]; then
+                echo "release: .agents is a symbolic link; refusing to write outside the repository" >&2
+                exit 1
+            fi
+            for target in .agents/hooks.json .agents/skills.json .agents/.gitignore; do
+                if [ -L "$target" ]; then
+                    echo "release: $target is a symbolic link; refusing to write outside the repository" >&2
+                    exit 1
+                fi
+            done
+            mkdir -p .agents
+            python3 -I - "$release" <<'PY'
+import json, os, shlex, sys, tempfile
+
+release = os.path.realpath(sys.argv[1])
+guard_cmd = "python3 " + shlex.quote(os.path.join(release, "hooks", "guard.py"))
+release_cmd = "python3 " + shlex.quote(os.path.join(release, "hooks", "release.py"))
+edit_matcher = "write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content"
+hooks = {
+    "factory": {
+        "SessionStart": [{"type": "command", "command": release_cmd, "timeout": 10}],
+        "PreToolUse": [
+            {"matcher": edit_matcher, "hooks": [{"type": "command", "command": guard_cmd, "timeout": 10}]},
+            {"matcher": "run_command", "hooks": [{"type": "command", "command": guard_cmd, "timeout": 10}]},
+        ],
+        "PostToolUse": [
+            {"matcher": edit_matcher, "hooks": [{"type": "command", "command": guard_cmd, "timeout": 10}]},
+            {"matcher": "run_command", "hooks": [{"type": "command", "command": guard_cmd, "timeout": 10}]},
+        ],
+    }
+}
+skills = {"entries": [{"path": os.path.join(release, "skills")}]}
+
+def write_atomic(path, text):
+    handle = tempfile.NamedTemporaryFile("w", dir=os.path.dirname(path), suffix=".tmp", delete=False, encoding="utf-8")
+    try:
+        with handle:
+            handle.write(text)
+        os.replace(handle.name, path)
+    except BaseException:
+        if os.path.exists(handle.name):
+            os.remove(handle.name)
+        raise
+
+write_atomic(".agents/hooks.json", json.dumps(hooks, indent=2) + "\n")
+write_atomic(".agents/skills.json", json.dumps(skills, indent=2) + "\n")
+if not os.path.exists(".agents/.gitignore"):
+    write_atomic(".agents/.gitignore", ".gitignore\nhooks.json\nskills.json\n")
+PY
+            agy_installed=1
+        fi
+        if [ "$claude_installed" -eq 1 ] && [ "$agy_installed" -eq 1 ]; then
+            echo "release: the factory $ref is installed in $release, as the session's Claude plugin," \
+                "and in .agents/ for Antigravity; a session runs it once restarted"
+        elif [ "$claude_installed" -eq 1 ]; then
+            echo "release: the factory $ref is installed in $release and as the session's plugin of this project;" \
+                "a session runs it once restarted"
+        elif [ "$agy_installed" -eq 1 ]; then
+            echo "release: the factory $ref is installed in $release and in .agents/ for Antigravity;" \
+                "a session runs it once restarted"
+        else
             echo "release: the factory $ref is installed in $release"
             echo "release: claude is not on the path${installer:+ or in $installer}, so the session's plugin of this" \
                 "project is neither installed nor updated; where sessions run, run .factory/release install with" \
                 "claude on the path" >&2
-            exit 0
         fi
-        before=$(mktemp)
-        trap 'rm -f "$before"' EXIT
-        cp .claude/settings.json "$before"
-        "$runtime" plugin marketplace add "$url#$ref" --scope project >/dev/null
-        "$runtime" plugin install factory@factory --scope project >/dev/null
-        "$runtime" plugin update factory@factory --scope project >/dev/null
-        python3 -I -c 'import json, sys; sys.exit(json.load(open(sys.argv[1])) != json.load(open(sys.argv[2])))' \
-            "$before" .claude/settings.json && cp "$before" .claude/settings.json
-        echo "release: the factory $ref is installed in $release and as the session's plugin of this project;" \
-            "a session runs it once restarted"
         ;;
     *)
         echo "usage: .factory/release path|install" >&2

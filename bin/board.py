@@ -130,7 +130,7 @@ def uncommitted_lines(records, trees, live, views, session):
 
 def main():
     arguments = sys.argv[1:]
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID") or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
     if arguments[:1] == ["--session"] and len(arguments) > 1:
         session = arguments[1]
     top = git(os.getcwd(), "rev-parse", "--show-toplevel")

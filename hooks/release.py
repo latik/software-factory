@@ -28,15 +28,33 @@ def declared(project):
         return None
 
 
-def note(project):
+def is_antigravity(payload):
+    return any(key in payload for key in ("hookEventName", "conversationId", "workspacePaths",
+                                           "transcriptPath", "artifactDirectoryPath"))
+
+
+def project_dir(payload, antigravity=False):
+    if not antigravity and os.environ.get("CLAUDE_PROJECT_DIR"):
+        return os.environ["CLAUDE_PROJECT_DIR"]
+    workspaces = payload.get("workspacePaths")
+    if isinstance(workspaces, list):
+        for entry in workspaces:
+            if isinstance(entry, str) and entry:
+                return entry
+    return payload.get("cwd") or os.getcwd()
+
+
+def note(project, antigravity=False):
     running = version()
+    skills = ("by name (for example, speckit-specify, full-review)"
+              if antigravity else "as /factory:<name>")
     if os.path.realpath(project) == FACTORY:
         return (f"The factory {running} runs this session from this working tree: its documents are `docs/` "
-                f"({DOCUMENTS}), its skills are offered as /factory:<name>.")
+                f"({DOCUMENTS}), its skills are offered {skills}.")
     ref = declared(project)
     if ref == running:
         return (f"The factory {running} runs this session, the release {SETTINGS} declares: its documents are in "
-                f"{os.path.join(FACTORY, 'docs')} ({DOCUMENTS}), its skills are offered as /factory:<name>.")
+                f"{os.path.join(FACTORY, 'docs')} ({DOCUMENTS}), its skills are offered {skills}.")
     wanted = f"declares {ref}" if ref else "declares no release of the factory"
     return (f"The factory {running} runs this session, but {SETTINGS} {wanted}: the skills and the guard are not "
             "this project's. Run `.factory/release install` and restart the session; until then, say so before "
@@ -88,13 +106,20 @@ def main():
         payload = {}
     if not isinstance(payload, dict):
         payload = {}
-    project = os.environ.get("CLAUDE_PROJECT_DIR") or payload.get("cwd") or os.getcwd()
-    context = note(project)
-    shown = board(project, payload.get("session_id"), CONTEXT_LIMIT - units(context) - 2,
+    antigravity = is_antigravity(payload)
+    project = project_dir(payload, antigravity=antigravity)
+    session = payload.get("session_id") or payload.get("conversationId")
+    if not isinstance(session, str):
+        session = None
+    context = note(project, antigravity=antigravity)
+    shown = board(project, session, CONTEXT_LIMIT - units(context) - 2,
                   CONTEXT_LINES - len(context.split("\n")) - 1)
     if shown:
         context += "\n\n" + shown
-    json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}, sys.stdout)
+    if antigravity:
+        json.dump({"injectSteps": [{"systemMessage": {"systemMessage": context}}]}, sys.stdout)
+    else:
+        json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}, sys.stdout)
 
 
 if __name__ == "__main__":

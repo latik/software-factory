@@ -63,13 +63,13 @@ Identify inconsistencies, duplications, ambiguities, and underspecified items ac
 
 **STRICTLY READ-ONLY**: Do **not** modify any files. Output a structured analysis report. Offer an optional remediation plan (user must explicitly approve before any follow-up editing commands would be invoked manually).
 
-**Constitution Authority**: The project constitution (`${CLAUDE_SKILL_DIR}/../../docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's)) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `/factory:speckit-analyze`.
+**Constitution Authority**: The project constitution (`$(.factory/release path)/docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's)) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `/factory:speckit-analyze`.
 
 ## Execution Steps
 
 ### 1. Initialize Analysis Context
 
-Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> ${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` once from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
+Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> "$(.factory/release path)/speckit/scripts/bash/check-prerequisites.sh" --json --require-spec --require-tasks --include-tasks` once from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
@@ -107,7 +107,7 @@ Load only the minimal necessary context from each artifact:
 
 **From constitution:**
 
-- Load `${CLAUDE_SKILL_DIR}/../../docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's) for principle validation
+- Load `$(.factory/release path)/docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's) for principle validation
 
 ### 3. Build Semantic Models
 

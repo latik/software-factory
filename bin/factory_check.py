@@ -89,20 +89,21 @@ def copies(findings, notes):
     skills = os.path.join(FACTORY, "skills")
     factory_skills = set(os.listdir(skills)) if os.path.isdir(skills) else set()
     overrides = set(line.strip() for line in declared_lines(OVERRIDES))
-    local = os.path.join(".claude", "skills")
-    for name in sorted(os.listdir(local)) if os.path.isdir(local) else []:
-        entry = os.path.join(local, name)
-        if os.path.islink(entry) and not os.path.exists(entry):
-            findings.append(f"{entry}: a link to nothing")
-            continue
-        if name not in factory_skills:
-            continue
-        if os.path.islink(entry) and links_into_factory(entry):
-            findings.append(f"{entry}: links a carried factory skill; {MOVE}")
-        elif name in overrides:
-            notes.append(f"own skill: {name}, beside /factory:{name}")
-        else:
-            findings.append(f"{entry}: copies a factory skill")
+    for root_dir in (".claude", ".agents"):
+        local = os.path.join(root_dir, "skills")
+        for name in sorted(os.listdir(local)) if os.path.isdir(local) else []:
+            entry = os.path.join(local, name)
+            if os.path.islink(entry) and not os.path.exists(entry):
+                findings.append(f"{entry}: a link to nothing")
+                continue
+            if name not in factory_skills:
+                continue
+            if os.path.islink(entry) and links_into_factory(entry):
+                findings.append(f"{entry}: links a carried factory skill; {MOVE}")
+            elif name in overrides:
+                notes.append(f"own skill: {name}, beside /factory:{name}")
+            else:
+                findings.append(f"{entry}: copies a factory skill")
 
 
 def carried(files, findings):

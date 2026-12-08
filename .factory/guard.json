@@ -16,6 +16,16 @@
       "kind": "protected",
       "path": ".claude/settings.json",
       "message": "These settings are where a session would register hooks or plugins beside the working tree it loads with --plugin-dir; the owner changes them by hand."
+    },
+    {
+      "kind": "protected",
+      "path": ".agents/hooks.json",
+      "message": "These hooks wire the working tree's guard into Antigravity; the owner changes them by hand."
+    },
+    {
+      "kind": "protected",
+      "path": ".agents/skills.json",
+      "message": "These declarations load the working tree's skills in Antigravity; the owner changes them by hand."
     }
   ]
 }

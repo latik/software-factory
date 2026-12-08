@@ -87,11 +87,11 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Execution Steps
 
-1. **Setup**: Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> ${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --template checklist-template` from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse JSON for FEATURE_DIR, AVAILABLE_DOCS list, and TEMPLATE_CONTENT.
+1. **Setup**: Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> "$(.factory/release path)/speckit/scripts/bash/check-prerequisites.sh" --json --template checklist-template` from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse JSON for FEATURE_DIR, AVAILABLE_DOCS list, and TEMPLATE_CONTENT.
    - All file paths must be absolute.
    - For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
-2. **IF EXISTS**: Load `${CLAUDE_SKILL_DIR}/../../docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's) for project principles and governance constraints.
+2. **IF EXISTS**: Load `$(.factory/release path)/docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's) for project principles and governance constraints.
 
 3. **Clarify intent (dynamic)**: Derive up to THREE initial contextual clarifying questions (no pre-baked catalog). They MUST:
    - Be generated from the user's phrasing + extracted signals from spec/plan/tasks
@@ -261,7 +261,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - ✅ "Are [edge cases/scenarios] addressed in requirements?"
    - ✅ "Does the spec define [missing aspect]?"
 
-7. **Structure Reference**: Generate the checklist following the canonical template in `${CLAUDE_SKILL_DIR}/../../speckit/templates/checklist-template.md` for title, meta section, category headings, ownership note, notes section, and ID formatting. If template is unavailable, use: H1 title, purpose/created meta lines, an ownership note explaining that `[x]` means reviewer approval of requirements quality, `##` category sections containing `- [ ] CHK### <requirement item>` lines with globally incrementing IDs starting at CHK001, and notes that `/factory:speckit-implement` reads checklist state but does not modify markers.
+7. **Structure Reference**: Generate the checklist following the canonical template in `$(.factory/release path)/speckit/templates/checklist-template.md` for title, meta section, category headings, ownership note, notes section, and ID formatting. If template is unavailable, use: H1 title, purpose/created meta lines, an ownership note explaining that `[x]` means reviewer approval of requirements quality, `##` category sections containing `- [ ] CHK### <requirement item>` lines with globally incrementing IDs starting at CHK001, and notes that `/factory:speckit-implement` reads checklist state but does not modify markers.
 
 8. **Report**: Output full path to checklist file, item count, and summarize whether the run created a new file or appended to an existing one. Summarize:
    - Focus areas selected

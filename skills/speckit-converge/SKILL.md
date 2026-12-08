@@ -87,7 +87,7 @@ of the code relative to the feature's artifacts — no git, no branch comparison
 When the codebase already satisfies everything, the command MUST leave `tasks.md`
 **byte-for-byte unchanged** (no empty Convergence header) and report a clean result.
 
-**Constitution Authority**: The project constitution (`${CLAUDE_SKILL_DIR}/../../docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's)) is
+**Constitution Authority**: The project constitution (`$(.factory/release path)/docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's)) is
 **non-negotiable**. Code that violates a MUST principle is the highest-severity finding and
 produces a corresponding remediation task. If the constitution is an unfilled template,
 skip constitution checks gracefully rather than failing.
@@ -96,12 +96,12 @@ skip constitution checks gracefully rather than failing.
 
 ### 1. Initialize Convergence Context
 
-Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> ${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/check-prerequisites.sh --json --require-spec --require-tasks --include-tasks` once from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
+Run `SPECIFY_FEATURE_DIRECTORY=specs/<NNN-topic> "$(.factory/release path)/speckit/scripts/bash/check-prerequisites.sh" --json --require-spec --require-tasks --include-tasks` once from repo root, with `specs/<NNN-topic>` the spec this session is on: the one it wrote, or the one the owner named; when neither is known, ask the owner. No `.specify/feature.json` decides it. Parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
 - TASKS = FEATURE_DIR/tasks.md
-- CONSTITUTION = `${CLAUDE_SKILL_DIR}/../../docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's) (if present)
+- CONSTITUTION = `$(.factory/release path)/docs/constitution.md` (the factory's part) and `.specify/memory/constitution.md` (the product's) (if present)
 If `spec.md`, `plan.md`, or `tasks.md` is missing, STOP with a clear, actionable message naming the
 prerequisite command to run (`/factory:speckit-specify` for a missing spec, `/factory:speckit-plan` for a missing plan,
 `/factory:speckit-tasks` for missing tasks). Do not produce partial output.

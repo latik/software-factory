@@ -17,6 +17,21 @@
       "kind": "protected",
       "path": ".claude/settings.json",
       "message": "These settings declare the factory's release, whose plugin registers the guard in this repository; the owner changes them by hand."
+    },
+    {
+      "kind": "protected",
+      "path": ".agents/hooks.json",
+      "message": "Workspace hook declarations wire the guard into Antigravity; the owner updates them through .factory/release install."
+    },
+    {
+      "kind": "protected",
+      "path": ".agents/skills.json",
+      "message": "Workspace skill declarations point to the factory release; the owner updates them through .factory/release install."
+    },
+    {
+      "kind": "protected",
+      "path": ".agents/plugins.json",
+      "message": "Workspace plugin declarations are guarded alongside the factory release; the owner changes them by hand."
     }
   ]
 }

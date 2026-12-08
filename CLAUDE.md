@@ -21,14 +21,19 @@ project.
 What `docs/flow.md` leaves to the stack.
 
 - **Where each step runs.** On the session machine, in any clone of this
-  repository. A session starts there with `claude --plugin-dir .`, so its
+  repository. A Claude session starts there with `claude --plugin-dir .`, so its
   skills, guard and `SessionStart` note are the working tree's, offered as
-  `/factory:<name>`. A session not told at its start that it runs this working
-  tree has neither the skills nor the guard. It says so before any step. CI is
-  GitLab CI, `.gitlab-ci.yml`.
-- **Where the repository lives.** `gitlab.com/latik/factory`. GitLab pushes
-  each ref to a mirror on GitHub, which runs nothing and takes no push of its
-  own.
+  `/factory:<name>`. An Antigravity session loads the working tree through
+  `.agents/` and `AGENTS.md`, with skills offered by name. A session not told
+  at its start that it runs this working tree has neither the skills nor the
+  guard. It says so before any step. CI is GitLab CI, `.gitlab-ci.yml`.
+- **Where the repository lives.** `gitlab.com/latik/factory`, pushed over
+  SSH as `git@gitlab.com:latik/factory.git`. It moved there on 04.11.2026,
+  after GitHub's Git Operations incident failed a project's release clone three
+  times that morning. GitLab pushes each ref to a mirror on GitHub, which runs
+  nothing. A push to the mirror is lost: GitLab's next push overwrites it, as
+  it did on 06.12.2026. A clone of the mirror adds GitLab as a remote and
+  pushes there.
 - **A worktree's stack.** None: `git worktree add .claude/worktrees/NNN-topic -b
   NNN-topic main`, and the gates run in it as they are.
 - **The gates.** `.factory/check`, which runs `tests/check.sh`, the same steps

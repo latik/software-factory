@@ -8,18 +8,22 @@ improve future interactions.
 ## Scope & Sources
 
 - **Default scope: the whole project history.** Mine every past session transcript, then fold in the current conversation. Say which sessions were covered in the output.
-  1. Extract user messages (the signal; skip tool results) from every transcript:
+  1. Extract user messages (the signal; skip tool results) from every Claude or Antigravity transcript for this repository:
      ```bash
-     project=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)" | tr '/.' '--')
+     repo=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+     project=$(echo "$repo" | tr '/.' '--')
      for f in ~/.claude/projects/$project/*.jsonl; do
        jq -r 'select(.type=="user" and (.message.content|type)=="string") | (.timestamp // "")[0:10] + " | " + (.message.content | gsub("\\n"; " ") | .[0:600])' "$f"
+     done
+     for f in ~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl ~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl; do
+       [ -f "$f" ] && python3 -c 'import sys; r, p = sys.argv[1], sys.argv[2]; d = open(p, errors="replace").read(); sys.exit(0 if any(f"\"{r}{c}" in d for c in ("\"", "/")) else 1)' "$repo" "$f" && jq -r 'select(.type=="user" or .role=="user") | (.timestamp // "")[0:10] + " | " + ((.text // .content // "") | tostring | gsub("\\n"; " ") | .[0:600])' "$f"
      done
      ```
      Write per-session extracts to the scratchpad, concatenate into ~4 chronological chunks.
   2. Fan out one subagent per chunk (parallel, in a single message) to return candidate learnings: type (feedback/user/project/reference), slug, fact, evidence quote with date, confidence.
   3. Merge and dedupe the candidates yourself before proposing.
 - **`/factory:reflection session` — current conversation only.** Skip the transcript scan entirely and analyze just this conversation. Say so explicitly in the output — do not imply the whole project history was analyzed.
-- **Always read the memory index first** (`~/.claude/projects/$project/memory/MEMORY.md`, `$project` as in the scan above) and skip anything it already covers. Tighten an existing memory in place instead of duplicating it.
+- **Always read the memory index first** (`~/.claude/projects/$project/memory/MEMORY.md` or Antigravity's workspace rules/memory) and skip anything it already covers. Tighten an existing memory in place instead of duplicating it.
 - **Persist what survives**: accepted learnings become memory files (one fact per file, frontmatter + `MEMORY.md` index line). Project CLAUDE.md only gets team-wide conventions, never personal preferences.
 - If a scan yields nothing durable, say exactly that in one line — do not pad empty template sections.
 

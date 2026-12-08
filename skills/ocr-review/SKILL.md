@@ -24,7 +24,7 @@ Save the JSON to the scratchpad. Every `reviewable_files` entry must end reviewe
 
 ## 3. Review
 
-One `general-purpose` subagent per batch, all launched in one message, in the background. Each gets this, with the paths filled in:
+One read-only subagent per batch, all launched in one message, in the background. Each gets this, with the paths filled in:
 
 > You are the host agent of open-code-review in delegation mode. Repository: `<worktree>`. The change: `<git diff HEAD | git diff <base branch>...HEAD>`. Business context: `specs/<NNN-topic>/spec.md`, read as needed.
 > READ-ONLY: never edit, stage, commit, stash or checkout; none of the tools `.factory/review.md` names.
@@ -33,7 +33,7 @@ One `general-purpose` subagent per batch, all launched in one message, in the ba
 
 ## 4. Verify
 
-Under `/factory:full-review` the batches' findings join its union (its step 5), and the rest of this step does not run. Run alone, when every batch is back, merge their findings and drop duplicates. Give them to one `general-purpose` subagent to verify adversarially against the worktree. It returns CONFIRMED with a reachable scenario, REFUTED with the file:line that prevents it, or PLAUSIBLE with what would settle it. A behaviour the spec or research explicitly accepts is REFUTED.
+Under `/factory:full-review` the batches' findings join its union (its step 5), and the rest of this step does not run. Run alone, when every batch is back, merge their findings and drop duplicates. Give them to one read-only subagent to verify adversarially against the worktree. It returns CONFIRMED with a reachable scenario, REFUTED with the file:line that prevents it, or PLAUSIBLE with what would settle it. A behaviour the spec or research explicitly accepts is REFUTED.
 
 ## 5. Act
 

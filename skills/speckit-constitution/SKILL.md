@@ -76,13 +76,13 @@ and commands read the constitution at runtime and are not modified here.
 
 ## Outline
 
-You are updating the project constitution at `.specify/memory/constitution.md`. That file is the product's part; the factory's part, `${CLAUDE_SKILL_DIR}/../../docs/constitution.md`, is not edited here, and a product principle never restates or overrides one of it. The active
+You are updating the project constitution at `.specify/memory/constitution.md`. That file is the product's part; the factory's part, `$(.factory/release path)/docs/constitution.md`, is not edited here, and a product principle never restates or overrides one of it. The active
 constitution scaffold is resolved at command time from `constitution-template` through the Spec Kit
 preset/template resolution stack.
 
 Follow this execution flow:
 
-1. Run `${CLAUDE_SKILL_DIR}/../../speckit/scripts/bash/resolve-template.sh constitution-template --json` from the repository root and parse `TEMPLATE_CONTENT` as the active template.
+1. Run `"$(.factory/release path)/speckit/scripts/bash/resolve-template.sh" constitution-template --json` from the repository root and parse `TEMPLATE_CONTENT` as the active template.
    - The shared resolver applies project overrides, composing preset layers, and extension layers
      before the core template fallback. It MUST succeed before continuing.
    - If it fails, stop and report the resolution error; do not continue with only one contributing

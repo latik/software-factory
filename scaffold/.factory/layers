@@ -1,5 +1,6 @@
 # <layer> <glob>, first match wins; layers: factory, stack, product
 product CLAUDE.md
+product AGENTS.md
 product README.md
 product .gitignore
 product .claude/settings.json

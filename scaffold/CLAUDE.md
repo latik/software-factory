@@ -12,9 +12,10 @@ and this project's, `.specify/memory/constitution.md`. The base branch and what
 each review pass means here are in `.factory/review.md`.
 
 The factory is installed, not carried: `.factory/release install` installs the
-declared release for the gates and for this project's sessions, and the
-factory's skills are offered as `/factory:<name>`. The project's declarations
-are `.factory/`.
+declared release for the gates and for Claude and Antigravity sessions. Claude
+offers factory skills as `/factory:<name>`, and Antigravity offers them by
+name (`AGENTS.md` includes this file). The project's declarations are
+`.factory/`.
 
 ## Stack profile
 
