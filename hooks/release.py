@@ -5,6 +5,8 @@ import signal
 import subprocess
 import sys
 
+from runtime import emit_session_start, is_antigravity, session_id, workspace_dir
+
 FACTORY = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 BOARD = os.path.join(FACTORY, "bin/board.py")
 BOARD_LIMIT = 5
@@ -26,22 +28,6 @@ def declared(project):
             return json.load(handle)["extraKnownMarketplaces"]["factory"]["source"]["ref"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
-
-
-def is_antigravity(payload):
-    return any(key in payload for key in ("hookEventName", "conversationId", "workspacePaths",
-                                           "transcriptPath", "artifactDirectoryPath"))
-
-
-def project_dir(payload, antigravity=False):
-    if not antigravity and os.environ.get("CLAUDE_PROJECT_DIR"):
-        return os.environ["CLAUDE_PROJECT_DIR"]
-    workspaces = payload.get("workspacePaths")
-    if isinstance(workspaces, list):
-        for entry in workspaces:
-            if isinstance(entry, str) and entry:
-                return entry
-    return payload.get("cwd") or os.getcwd()
 
 
 def note(project, antigravity=False):
@@ -107,19 +93,14 @@ def main():
     if not isinstance(payload, dict):
         payload = {}
     antigravity = is_antigravity(payload)
-    project = project_dir(payload, antigravity=antigravity)
-    session = payload.get("session_id") or payload.get("conversationId")
-    if not isinstance(session, str):
-        session = None
+    project = workspace_dir(payload) or os.getcwd()
+    session = session_id(payload) or None
     context = note(project, antigravity=antigravity)
     shown = board(project, session, CONTEXT_LIMIT - units(context) - 2,
                   CONTEXT_LINES - len(context.split("\n")) - 1)
     if shown:
         context += "\n\n" + shown
-    if antigravity:
-        json.dump({"injectSteps": [{"systemMessage": {"systemMessage": context}}]}, sys.stdout)
-    else:
-        json.dump({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": context}}, sys.stdout)
+    emit_session_start(context, antigravity)
 
 
 if __name__ == "__main__":

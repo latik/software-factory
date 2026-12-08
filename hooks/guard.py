@@ -13,6 +13,12 @@ import sys
 import tempfile
 import time
 
+from runtime import (allow_tool, deny_tool, effective_cwd, normalize_tool_event, project_dir, workspace_dir)
+
+
+class ConfigError(Exception):
+    pass
+
 DECLARATIONS = ".factory/guard.json"
 SNAPSHOTS = os.path.join(tempfile.gettempdir(), "factory-guard-" + str(os.getuid()))
 REGEX_META = re.compile(r"[\\^$|?+()\[\]{}]")
@@ -63,128 +69,6 @@ STASH_READS = {"list", "show", "drop", "clear", "create", "store"}
 STASH_WHOLE = {"pop", "apply", "branch", "save"}
 
 
-def str_field(mapping, key):
-    value = mapping.get(key)
-    return value if isinstance(value, str) else ""
-
-
-def project_dir(payload):
-    if not payload.get("_antigravity") and os.environ.get("CLAUDE_PROJECT_DIR"):
-        return os.environ["CLAUDE_PROJECT_DIR"]
-    workspaces = payload.get("workspacePaths")
-    if isinstance(workspaces, list):
-        for entry in workspaces:
-            if isinstance(entry, str) and entry:
-                return entry
-    if payload.get("_antigravity"):
-        return str_field(payload, "cwd")
-    return ""
-
-
-def workspace_dir(payload):
-    found = project_dir(payload)
-    if found:
-        return found
-    return str_field(payload, "cwd")
-
-
-def effective_cwd(payload):
-    return str_field(payload, "cwd") or workspace_dir(payload) or os.getcwd()
-
-
-def is_antigravity(payload):
-    return isinstance(payload, dict) and any(
-        key in payload for key in ("hookEventName", "toolCall", "conversationId", "workspacePaths")
-    )
-
-
-def normalize(payload):
-    if not is_antigravity(payload):
-        return payload
-    tool_call = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
-    name = tool_call.get("name") or ""
-    args = tool_call.get("args") if isinstance(tool_call.get("args"), dict) else {}
-    tool_name, tool_input = name, args
-    if name == "run_command":
-        tool_name = "Bash"
-        tool_input = {"command": str_field(args, "CommandLine")}
-    elif name == "write_file":
-        path = str_field(args, "Path")
-        content = str_field(args, "Content")
-        if args.get("Append"):
-            tool_name = "Edit"
-            tool_input = {"file_path": path, "old_string": "", "new_string": content}
-        else:
-            tool_name = "Write"
-            tool_input = {"file_path": path, "content": content}
-    elif name == "write_to_file":
-        tool_name = "Write"
-        tool_input = {"file_path": str_field(args, "TargetFile"), "content": str_field(args, "CodeContent")}
-    elif name == "edit_file":
-        path = str_field(args, "Path")
-        edits = args.get("Edits")
-        if isinstance(edits, list):
-            tool_name = "MultiEdit"
-            tool_input = {
-                "file_path": path,
-                "edits": [{"old_string": str_field(item, "Target"), "new_string": str_field(item, "Replacement")}
-                          for item in edits if isinstance(item, dict)],
-            }
-        else:
-            tool_name = "Edit"
-            tool_input = {
-                "file_path": path,
-                "old_string": str_field(args, "Target"),
-                "new_string": str_field(args, "Replacement"),
-            }
-    elif name == "replace_file_content":
-        tool_name = "Edit"
-        tool_input = {
-            "file_path": str_field(args, "TargetFile"),
-            "old_string": str_field(args, "TargetContent"),
-            "new_string": str_field(args, "ReplacementContent"),
-        }
-    elif name == "multi_replace_file_content":
-        chunks = args.get("ReplacementChunks")
-        tool_name = "MultiEdit"
-        tool_input = {
-            "file_path": str_field(args, "TargetFile"),
-            "edits": [{"old_string": str_field(item, "TargetContent"),
-                       "new_string": str_field(item, "ReplacementContent")}
-                      for item in (chunks if isinstance(chunks, list) else []) if isinstance(item, dict)],
-        }
-    return {
-        "_antigravity": True,
-        "hook_event_name": payload.get("hookEventName") or payload.get("hook_event_name") or "",
-        "session_id": payload.get("conversationId") or payload.get("session_id") or "",
-        "tool_use_id": tool_call.get("id") or payload.get("tool_use_id") or "",
-        "cwd": payload.get("cwd") if isinstance(payload.get("cwd"), str) else "",
-        "workspacePaths": payload.get("workspacePaths"),
-        "tool_name": tool_name,
-        "tool_input": tool_input,
-    }
-
-
-def allow(payload=None):
-    if payload and payload.get("_antigravity"):
-        if payload.get("hook_event_name") == "PostToolUse":
-            json.dump({}, sys.stdout)
-        else:
-            json.dump({"decision": "allow"}, sys.stdout)
-    sys.exit(0)
-
-
-def fail(message, payload=None):
-    if payload and payload.get("_antigravity"):
-        if payload.get("hook_event_name") == "PostToolUse":
-            json.dump({"overwriteResult": message}, sys.stdout)
-        else:
-            json.dump({"decision": "deny", "reason": message}, sys.stdout)
-        sys.exit(0)
-    sys.stderr.write(message + "\n")
-    sys.exit(2)
-
-
 def whole_text(tool_input):
     return next((key for key in ("content", "new_source") if key in tool_input), None)
 
@@ -208,7 +92,7 @@ def edit_pairs(tool_input):
             for e in (tool_input.get("edits") or [])]
 
 
-def project_root(path, payload):
+def project_root(path, fallback=""):
     probe = os.path.dirname(path)
     while True:
         if os.path.exists(os.path.join(probe, ".git")):
@@ -217,10 +101,10 @@ def project_root(path, payload):
         if parent == probe:
             break
         probe = parent
-    return workspace_dir(payload)
+    return fallback
 
 
-def load(root, payload=None):
+def load(root):
     file = os.path.join(root, DECLARATIONS)
     if not os.path.exists(file):
         return {}
@@ -228,7 +112,7 @@ def load(root, payload=None):
         with open(file, encoding="utf-8") as handle:
             return json.load(handle)
     except (OSError, ValueError) as error:
-        fail("BLOCKED every edit\nguard.json: cannot read " + DECLARATIONS + ": " + str(error), payload)
+        raise ConfigError("BLOCKED every edit\nguard.json: cannot read " + DECLARATIONS + ": " + str(error)) from error
 
 
 def compile_pattern(rule, key):
@@ -643,18 +527,18 @@ def recorded_write(payload, path):
     common, trees = home(payload) if session else (None, [])
     root = worktree_root(os.path.dirname(path)) if common else None
     if root not in trees:
-        allow(payload)
+        allow_tool(payload)
     rel = os.path.relpath(os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)), root)
     rel = rel.replace(os.sep, "/")
     if rel.startswith("../"):
-        allow(payload)
+        allow_tool(payload)
     since = time.time()
     live = {root: set(changed(root))}
     try:
         record(common, session, {root: {rel: None} if rel in live[root] else {}}, live, trees, since)
     except OSError:
         pass
-    allow(payload)
+    allow_tool(payload)
 
 
 def marks(root):
@@ -1267,15 +1151,18 @@ def bash(payload):
         refusals = restore(store)
         credit(payload)
         if refusals:
-            fail("\n".join(refusals), payload)
-        allow(payload)
-    root = project_root(os.path.join(effective_cwd(payload), "-"), payload)
+            deny_tool("\n".join(refusals), payload)
+        allow_tool(payload)
+    root = project_root(os.path.join(effective_cwd(payload), "-"), workspace_dir(payload))
     if not root:
-        allow(payload)
-    declarations = load(root, payload)
+        allow_tool(payload)
+    try:
+        declarations = load(root)
+    except ConfigError as error:
+        deny_tool(str(error), payload)
     problem = malformed(declarations)
     if problem:
-        fail("BLOCKED every edit\nguard.json: " + problem, payload)
+        deny_tool("BLOCKED every edit\nguard.json: " + problem, payload)
     files = protected_files(root, declarations.get("rules") or [])
     if files:
         try:
@@ -1283,8 +1170,8 @@ def bash(payload):
         except OSError:
             pass
         if not private(SNAPSHOTS):
-            fail("BLOCKED every command\n" + SNAPSHOTS + " is not a directory only this user may read and write",
-                 payload)
+            deny_tool("BLOCKED every command\n" + SNAPSHOTS + " is not a directory only this user may read and write",
+                      payload)
         with open(store, "w", encoding="utf-8") as handle:
             json.dump({"root": root, "registration": registration(root),
                        "files": {rel: [standing(os.path.join(root, rel)), message] for rel, message in files.items()}},
@@ -1293,9 +1180,9 @@ def bash(payload):
     if refusal:
         if os.path.exists(store):
             os.remove(store)
-        fail(refusal, payload)
+        deny_tool(refusal, payload)
     remember(payload)
-    allow(payload)
+    allow_tool(payload)
 
 
 def main():
@@ -1305,28 +1192,31 @@ def main():
         sys.exit(0)
     if not isinstance(payload, dict):
         sys.exit(0)
-    payload = normalize(payload)
+    payload = normalize_tool_event(payload)
 
     if payload.get("tool_name") == "Bash":
         bash(payload)
     tool_input = payload.get("tool_input") or {}
     path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
     if not path:
-        allow(payload)
+        allow_tool(payload)
     if not os.path.isabs(path):
         path = os.path.join(effective_cwd(payload), path)
     if payload.get("hook_event_name") == "PostToolUse":
         recorded_write(payload, path)
 
-    root = project_root(path, payload)
+    root = project_root(path, workspace_dir(payload))
     rel = os.path.relpath(path, root).replace(os.sep, "/") if root else path
     if rel.startswith("../"):
-        allow(payload)
+        allow_tool(payload)
 
-    declarations = load(root, payload)
+    try:
+        declarations = load(root)
+    except ConfigError as error:
+        deny_tool(str(error), payload)
     problem = malformed(declarations)
     if problem:
-        fail("BLOCKED every edit\nguard.json: " + problem, payload)
+        deny_tool("BLOCKED every edit\nguard.json: " + problem, payload)
     declared = declarations.get("rules") or []
     code = declarations.get("code") or []
     tests = declarations.get("tests") or []
@@ -1338,8 +1228,8 @@ def main():
             continue
         refusal = check(rule, rel, path, tool_input, new)
         if refusal is not None:
-            fail("BLOCKED " + rel + "\n" + refusal, payload)
-    allow(payload)
+            deny_tool("BLOCKED " + rel + "\n" + refusal, payload)
+    allow_tool(payload)
 
 
 if __name__ == "__main__":
