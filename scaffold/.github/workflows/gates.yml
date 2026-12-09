@@ -14,14 +14,5 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: |
-          eval "$(ssh-agent -s)"
-          ssh-add - <<<"$FACTORY_KEY"
-          .factory/release install
-          ssh-agent -k >/dev/null
-        env:
-          FACTORY_KEY: ${{ secrets.[[blank: the secret holding a read-only deploy key of the factory's repository, which a factory that is not public needs; where the factory is public, this step keeps only its .factory/release install line and no env]] }}
-          GIT_CONFIG_COUNT: 1
-          GIT_CONFIG_KEY_0: url.git@github.com:.insteadOf
-          GIT_CONFIG_VALUE_0: https://github.com/
+      - run: .factory/release install
       - run: .factory/check

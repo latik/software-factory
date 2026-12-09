@@ -85,7 +85,7 @@ worktree → specify → clarify → plan → tasks → analyze → apply its fi
 - `scaffold/`: the files `init.py` writes into a new project, each blank marked
   `[[blank: …]]`.
 - `docs/`: how the work runs.
-- `specs/`: the factory's own specs, and `specs/BACKLOG.md`.
+- `specs/`: the factory's own specs and `specs/BACKLOG.md`, on GitLab only.
 
 ## Read first
 

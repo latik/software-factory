@@ -4,7 +4,7 @@
     "factory": {
       "source": {
         "source": "git",
-        "url": "https://github.com/latik/factory.git",
+        "url": "https://github.com/latik/software-factory",
         "ref": "[[release]]"
       }
     }

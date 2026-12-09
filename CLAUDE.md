@@ -30,10 +30,13 @@ What `docs/flow.md` leaves to the stack.
 - **Where the repository lives.** `gitlab.com/latik/factory`, pushed over
   SSH as `git@gitlab.com:latik/factory.git`. It moved there on 04.11.2026,
   after GitHub's Git Operations incident failed a project's release clone three
-  times that morning. GitLab pushes each ref to a mirror on GitHub, which runs
-  nothing. A push to the mirror is lost: GitLab's next push overwrites it, as
-  it did on 06.12.2026. A clone of the mirror adds GitLab as a remote and
-  pushes there.
+  times that morning. A release tag `vX.Y.Z` pushed there runs the CI job
+  `publish`. Its `bin/publish.py` adds the release to the public showcase,
+  `github.com/latik/software-factory`, where the projects install it (015).
+  The showcase holds one snapshot commit per release, without `specs/`,
+  `tests/` and `.gitlab-ci.yml`, and nothing of the development. The former
+  mirror, `github.com/latik/factory`, receives nothing after v3.5.1. It keeps
+  the earlier releases for the projects that still declare it.
 - **A worktree's stack.** None: `git worktree add .claude/worktrees/NNN-topic -b
   NNN-topic main`, and the gates run in it as they are.
 - **The gates.** `.factory/check`, which runs `tests/check.sh`, the same steps

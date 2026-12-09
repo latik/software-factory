@@ -118,6 +118,9 @@ never in a project, which runs an installed release it does not edit.
 A project runs the release its `.claude/settings.json` declares as the `ref` of
 the `factory` marketplace. Its sessions run it through the runtime's plugin. Its
 gate command and CI run it through `.factory/release`, which reads the same `ref`.
+The factory's releases come from its showcase,
+`https://github.com/latik/software-factory`. It is a public repository with one
+snapshot commit per release, so an install needs no credential.
 `.factory/release install` installs it on a machine: a clone of the tag in the
 factory's store, and the session's plugin at that tag. For Claude it installs
 the project plugin; for Antigravity it writes `.agents/hooks.json` and
@@ -128,8 +131,14 @@ then `.factory/release install` and a restart of the sessions. The commit
 carries the subject of the spec that needs the new release: `bin/history.py
 fixup` would fold it into the spec that took a release last. A release the
 project takes on its own, with no spec that needs it, has the subject
-`factory | vX.Y.Z: <what changes for the project>`. The factory's repository
-is pushed, tag included, before any project takes the release.
+`factory | vX.Y.Z: <what changes for the project>`. The factory publishes a
+release to the showcase before any project takes it.
+
+The releases up to v3.5.1 stay at `https://github.com/latik/factory.git`, where
+a project declared them, and they need the deploy key its CI holds. Taking
+v4.0.0 or a later release from there changes the `url` to the showcase with
+the `ref`, in the same commit. The CI's key step, its secret and its url
+rewrite may go in that commit too.
 
 A new project starts from a release cloned into the store
 (`git clone --depth 1 --branch vX.Y.Z <url> <store>/vX.Y.Z`, the store being
@@ -142,8 +151,9 @@ as `tools/factory` runs `python3 <store>/vX.Y.Z/bin/move.py` of a release that
 has the move. It runs it in a terminal rather than through a session, whose
 guard would put the protected settings back. It commits the move as taking that
 release.
-A project whose CI runs on a service of its own keeps that definition, which
-runs `.factory/check`, in place of `.github/workflows/gates.yml`. A project
+A project whose CI runs on a service of its own keeps that definition in place
+of `.github/workflows/gates.yml`. It runs `.factory/release install`, then
+`.factory/check`, with no credential. A project
 whose tree is older than the comment gate names a tag of its own as `since` in
 `.factory/comments.json`. The lines before it are debt in its backlog.
 

@@ -2,3 +2,4 @@ github/spec-kit 1.3.1
 scripts/bash and templates as installed on 06.11.2026, changed here: common.sh resolves core templates in this package first, then in .specify/templates/; setup-tasks.sh names that place when a template is missing; the scripts take the feature only from SPECIFY_FEATURE_DIRECTORY, stop naming it when it is unset, and keep no .specify/feature.json: common.sh neither reads nor writes it, create-new-feature.sh prints FEATURE_DIR instead; spec-, plan- and tasks-template.md carry the factory's Intent line, examples and walk line, and spec-template.md its Why, Out of scope, Exit criterion and Test plan
 the hashes in a project's .specify/integrations/speckit.manifest.json are of that install, not of these files
 scripts/ keeps upstream's formatting, so the format and shell gates skip it (.editorconfig, analyse)
+spec-kit is under the MIT license, Copyright GitHub, Inc.; speckit/LICENSE holds its text, which covers speckit/ and skills/speckit-*
